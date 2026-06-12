@@ -1,16 +1,17 @@
 {
   "expo": {
-    "name": "my-app",
+    "name": "FishMap Georgia",
     "slug": "my-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "fishmapgeorgia",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0f172a"
     },
     "ios": {
       "supportsTablet": true
@@ -18,12 +19,27 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0f172a"
       },
       "edgeToEdgeEnabled": true
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ფიშმეპს სჭირდება თქვენი მდებარეობა ტბასთან სიახლოვის შესამოწმებლად."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ფიშმეპს სჭირდება წვდომა ფოტოებზე დაჭერილი თევზის ასატვირთად."
+        }
+      ]
+    ]
   }
 }

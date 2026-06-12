@@ -1,0 +1,824 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Dimensions,
+  Image,
+  ImageSourcePropType,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { useAuth } from '../context/AuthContext';
+import { useGeofencing } from '../hooks/useGeofencing';
+import { useImagePicker } from '../hooks/useImagePicker';
+import { addLakePhoto, formatTimeAgo, loadLakePhotos } from '../lib/catchStorage';
+import { getFishImage } from '../lib/fishImages';
+import { getThreeDayForecast } from '../lib/weather';
+import type { CatchPhoto, DayForecast, Lake } from '../types/fishing';
+import Lightbox from './Lightbox';
+
+const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
+const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.7);
+const GALLERY_CELL = Math.floor((SCREEN_WIDTH - 32 - 16) / 3);
+const GEOFENCE_RADIUS_KM = 1;
+
+const TYPE_EMOJI: Record<Lake['type'], string> = {
+  lake: '🏞️',
+  reservoir: '💧',
+  river: '🌊',
+};
+
+const TYPE_LABEL: Record<Lake['type'], string> = {
+  lake: 'ტბა',
+  reservoir: 'წყალსაცავი',
+  river: 'მდინარე',
+};
+
+const REGION_NAMES: Record<string, string> = {
+  tbilisi: 'თბილისი',
+  mtskheta_mtianeti: 'მცხეთა-მთიანეთი',
+  kvemo_kartli: 'ქვემო ქართლი',
+  shida_kartli: 'შიდა ქართლი',
+  kakheti: 'კახეთი',
+  samtskhe_javakheti: 'სამცხე-ჯავახეთი',
+  racha_lechkhumi: 'რაჭა-ლეჩხუმი',
+  samegrelo_zemo_svaneti: 'სამეგრელო-ზემო სვანეთი',
+  abkhazia: 'აფხაზეთი',
+  adjara: 'აჭარა',
+  guria: 'გურია',
+  imereti: 'იმერეთი',
+};
+
+function georgianRegion(region: string): string {
+  const key = region.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return REGION_NAMES[key] ?? region;
+}
+
+interface LightboxContent {
+  source: ImageSourcePropType;
+  title?: string;
+  subtitle?: string;
+}
+
+type SheetTab = 'fish' | 'weather';
+
+interface LakeSheetProps {
+  lake: Lake;
+  onClose: () => void;
+}
+
+function BouncingFish({ label }: { label?: string }) {
+  const bounce = useSharedValue(0);
+
+  useEffect(() => {
+    bounce.value = withRepeat(
+      withSequence(
+        withTiming(-12, { duration: 340, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 340, easing: Easing.in(Easing.quad) })
+      ),
+      -1
+    );
+  }, [bounce]);
+
+  const bounceStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: bounce.value }],
+  }));
+
+  return (
+    <View style={styles.loaderBox}>
+      <Animated.Text style={[styles.loaderFish, bounceStyle]}>🐟</Animated.Text>
+      {label ? <Text style={styles.loaderLabel}>{label}</Text> : null}
+    </View>
+  );
+}
+
+export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
+  const { user, openAuthModal, updateUser } = useAuth();
+  const { checking, verifyProximity } = useGeofencing(GEOFENCE_RADIUS_KM);
+  const { picking, pickAndCompressImage } = useImagePicker();
+
+  const [activeTab, setActiveTab] = useState<SheetTab>('fish');
+  const [photos, setPhotos] = useState<CatchPhoto[]>([]);
+  const [forecast, setForecast] = useState<DayForecast[] | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
+
+  const translateY = useSharedValue(SHEET_HEIGHT);
+  const backdropOpacity = useSharedValue(0);
+
+  useEffect(() => {
+    translateY.value = withTiming(0, {
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+    });
+    backdropOpacity.value = withTiming(1, { duration: 260 });
+
+    let active = true;
+    loadLakePhotos(lake.id).then((stored) => {
+      if (active) setPhotos(stored);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lake.id, translateY, backdropOpacity]);
+
+  const close = () => {
+    backdropOpacity.value = withTiming(0, { duration: 220 });
+    translateY.value = withTiming(
+      SHEET_HEIGHT,
+      { duration: 260, easing: Easing.in(Easing.cubic) },
+      (finished) => {
+        if (finished) {
+          runOnJS(onClose)();
+        }
+      }
+    );
+  };
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const loadWeather = useCallback(async () => {
+    setWeatherLoading(true);
+    setWeatherError(null);
+    try {
+      const days = await getThreeDayForecast(
+        lake.coordinates.latitude,
+        lake.coordinates.longitude
+      );
+      setForecast(days);
+    } catch (fetchError) {
+      setWeatherError(
+        fetchError instanceof Error
+          ? fetchError.message
+          : 'ამინდის ჩატვირთვა ვერ მოხერხდა'
+      );
+    } finally {
+      setWeatherLoading(false);
+    }
+  }, [lake.coordinates.latitude, lake.coordinates.longitude]);
+
+  const switchTab = (tab: SheetTab) => {
+    setActiveTab(tab);
+    if (tab === 'weather' && !forecast && !weatherLoading) {
+      void loadWeather();
+    }
+  };
+
+  const handleAddPhoto = async () => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    setWarning(null);
+
+    const geofence = await verifyProximity(lake.coordinates);
+    if (!geofence.allowed) {
+      if (geofence.error) {
+        setWarning(geofence.error);
+      } else if (geofence.distanceKm !== null) {
+        setWarning(
+          `თქვენ ${lake.name_ka}-დან ${geofence.distanceKm.toFixed(1)} კმ-ით ხართ დაშორებული. ` +
+            `ფოტოს დამატება შესაძლებელია მხოლოდ ადგილზე, ${GEOFENCE_RADIUS_KM} კმ რადიუსში. 📍`
+        );
+      } else {
+        setWarning('მდებარეობის შემოწმება ვერ მოხერხდა.');
+      }
+      return;
+    }
+
+    const picked = await pickAndCompressImage();
+    if (picked.error) {
+      setWarning(picked.error);
+      return;
+    }
+    if (!picked.uri) return;
+
+    const photo: CatchPhoto = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      lakeId: lake.id,
+      lakeName: lake.name_ka,
+      username: user.username,
+      avatar: user.avatar,
+      imageUri: picked.uri,
+      timestamp: Date.now(),
+    };
+    const updated = await addLakePhoto(photo);
+    setPhotos(updated);
+    await updateUser({ total_catches: user.total_catches + 1 });
+  };
+
+  const addPhotoBusy = checking || picking;
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View style={[styles.backdrop, backdropStyle]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+      </Animated.View>
+
+      <Animated.View style={[styles.sheet, sheetStyle]}>
+        <LinearGradient
+          colors={['#0ea5e9', '#1e40af']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.header}
+        >
+          <View style={styles.handle} />
+          <Pressable
+            style={styles.closeButton}
+            onPress={close}
+            hitSlop={8}
+            accessibilityLabel="დახურვა"
+          >
+            <Text style={styles.closeText}>✕</Text>
+          </Pressable>
+          <Text style={styles.lakeTitle}>
+            {TYPE_EMOJI[lake.type]} {lake.name_ka}
+          </Text>
+          <Text style={styles.lakeSubtitle}>
+            {georgianRegion(lake.region)} · {lake.name_en}
+          </Text>
+          <View style={styles.chipsRow}>
+            <View style={styles.chip}>
+              <Text style={styles.chipText}>📍 {TYPE_LABEL[lake.type]}</Text>
+            </View>
+            {lake.area_km2 !== undefined ? (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>📏 {lake.area_km2} კმ²</Text>
+              </View>
+            ) : null}
+            {lake.max_depth_meters !== undefined ? (
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>🌊 მაქს. {lake.max_depth_meters} მ</Text>
+              </View>
+            ) : null}
+          </View>
+        </LinearGradient>
+
+        <View style={styles.tabsRow}>
+          <Pressable
+            style={[styles.tab, activeTab === 'fish' && styles.tabActive]}
+            onPress={() => switchTab('fish')}
+          >
+            <Text style={[styles.tabText, activeTab === 'fish' && styles.tabTextActive]}>
+              🐟 ბინადარი თევზები
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tab, activeTab === 'weather' && styles.tabActive]}
+            onPress={() => switchTab('weather')}
+          >
+            <Text
+              style={[styles.tabText, activeTab === 'weather' && styles.tabTextActive]}
+            >
+              🌤️ 3-დღიანი პროგნოზი
+            </Text>
+          </Pressable>
+        </View>
+
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          {activeTab === 'fish' ? (
+            <>
+              {lake.description ? (
+                <Text style={styles.description}>{lake.description}</Text>
+              ) : null}
+
+              {lake.fish_species.map((species) => {
+                const image = getFishImage(species.name_ka);
+                return (
+                  <View key={species.name_ka} style={styles.speciesCard}>
+                    <Pressable
+                      disabled={!image}
+                      onPress={() =>
+                        image &&
+                        setLightbox({ source: image, title: species.name_ka })
+                      }
+                    >
+                      {image ? (
+                        <Image source={image} style={styles.speciesImage} />
+                      ) : (
+                        <View style={[styles.speciesImage, styles.speciesImageFallback]}>
+                          <Text style={styles.speciesImageEmoji}>🐟</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                    <View style={styles.speciesInfo}>
+                      <Text style={styles.speciesName}>{species.name_ka}</Text>
+                      {species.name_en ? (
+                        <Text style={styles.speciesNameEn}>{species.name_en}</Text>
+                      ) : null}
+                    </View>
+                    <View style={styles.depthChip}>
+                      <Text style={styles.depthChipText}>
+                        ~{species.preferred_depth_meters} მ
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+
+              <View style={styles.gallerySection}>
+                <View style={styles.galleryHeader}>
+                  <Text style={styles.galleryTitle}>
+                    📸 დაჭერილი თევზები ({photos.length})
+                  </Text>
+                  <Pressable
+                    style={[styles.addButton, addPhotoBusy && styles.addButtonDisabled]}
+                    onPress={handleAddPhoto}
+                    disabled={addPhotoBusy}
+                  >
+                    <Text style={styles.addButtonText}>
+                      {addPhotoBusy ? 'მოწმდება...' : '+ ფოტოს დამატება'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {warning ? (
+                  <View style={styles.warningCard}>
+                    <Text style={styles.warningText}>{warning}</Text>
+                  </View>
+                ) : null}
+
+                {photos.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyText}>
+                      ჯერ არავის დაუჭერია 🐟 — იყავი პირველი!
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.galleryGrid}>
+                    {photos.map((photo) => (
+                      <Pressable
+                        key={photo.id}
+                        style={styles.galleryCell}
+                        onPress={() =>
+                          setLightbox({
+                            source: { uri: photo.imageUri },
+                            title: `${photo.avatar} ${photo.username}`,
+                            subtitle: formatTimeAgo(photo.timestamp),
+                          })
+                        }
+                      >
+                        <Image
+                          source={{ uri: photo.imageUri }}
+                          style={styles.galleryImage}
+                        />
+                        <View style={styles.galleryOverlay}>
+                          <Text style={styles.galleryUser} numberOfLines={1}>
+                            {photo.avatar} {photo.username}
+                          </Text>
+                          <Text style={styles.galleryTime}>
+                            {formatTimeAgo(photo.timestamp)}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </>
+          ) : (
+            <>
+              {weatherLoading ? (
+                <BouncingFish label="ამინდი იტვირთება..." />
+              ) : weatherError ? (
+                <View style={styles.warningCard}>
+                  <Text style={styles.warningText}>⚠️ {weatherError}</Text>
+                  <Pressable style={styles.retryButton} onPress={() => void loadWeather()}>
+                    <Text style={styles.retryButtonText}>🔄 ხელახლა ცდა</Text>
+                  </Pressable>
+                </View>
+              ) : forecast ? (
+                forecast.map((day) => (
+                  <View key={day.dateShort} style={styles.dayCard}>
+                    <View style={styles.dayHeader}>
+                      <Text style={styles.dayDate}>{day.dateFull}</Text>
+                      <View
+                        style={[
+                          styles.scoreBadge,
+                          { backgroundColor: day.fishingScore.color },
+                        ]}
+                      >
+                        <Text style={styles.scoreBadgeText}>
+                          {day.fishingScore.emoji} {day.fishingScore.score}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.dayMainRow}>
+                      <Text style={styles.dayWeatherEmoji}>{day.weather.emoji}</Text>
+                      <View style={styles.dayMainInfo}>
+                        <Text style={styles.dayWeatherLabel}>{day.weather.label}</Text>
+                        <Text style={styles.dayTemps}>
+                          🌡️ {day.minTemp}° / {day.maxTemp}°
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.dayChipsRow}>
+                      <View style={styles.dayChip}>
+                        <Text style={styles.dayChipText}>
+                          💨 {day.windSpeed} კმ/სთ {day.windCompass}
+                        </Text>
+                      </View>
+                      <View style={styles.dayChip}>
+                        <Text style={styles.dayChipText}>🔽 {day.pressure} მმ ვწყ.სვ.</Text>
+                      </View>
+                      <View style={styles.dayChip}>
+                        <Text style={styles.dayChipText}>
+                          {day.moon.emoji} {day.moon.name}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text
+                      style={[styles.dayVerdict, { color: day.fishingScore.color }]}
+                    >
+                      {day.fishingScore.emoji} თევზაობა: {day.fishingScore.label}
+                    </Text>
+                  </View>
+                ))
+              ) : null}
+            </>
+          )}
+        </ScrollView>
+      </Animated.View>
+
+      <Lightbox
+        visible={lightbox !== null}
+        source={lightbox?.source ?? null}
+        title={lightbox?.title}
+        subtitle={lightbox?.subtitle}
+        onClose={() => setLightbox(null)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(2, 6, 23, 0.55)',
+  },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: SHEET_HEIGHT,
+    backgroundColor: '#f8fafc',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  header: {
+    paddingTop: 10,
+    paddingBottom: 16,
+    paddingHorizontal: 20,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+    marginBottom: 12,
+  },
+  closeButton: {
+    position: 'absolute',
+    top: 14,
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  lakeTitle: {
+    color: '#ffffff',
+    fontSize: 21,
+    fontWeight: '800',
+    paddingRight: 44,
+  },
+  lakeSubtitle: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  chip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  chipText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#e2e8f0',
+    margin: 16,
+    marginBottom: 8,
+    borderRadius: 999,
+    padding: 4,
+  },
+  tab: {
+    flex: 1,
+    height: 44,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabActive: {
+    backgroundColor: '#ffffff',
+  },
+  tabText: {
+    color: '#64748b',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  tabTextActive: {
+    color: '#1e293b',
+  },
+  content: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
+  description: {
+    color: '#64748b',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  speciesCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 10,
+  },
+  speciesImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+  },
+  speciesImageFallback: {
+    backgroundColor: '#e0f2fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  speciesImageEmoji: {
+    fontSize: 26,
+  },
+  speciesInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  speciesName: {
+    color: '#1e293b',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  speciesNameEn: {
+    color: '#94a3b8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  depthChip: {
+    backgroundColor: '#e0f2fe',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  depthChipText: {
+    color: '#0369a1',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  gallerySection: {
+    marginTop: 12,
+  },
+  galleryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  galleryTitle: {
+    color: '#1e293b',
+    fontSize: 15,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  addButton: {
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: '#10b981',
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addButtonDisabled: {
+    opacity: 0.6,
+  },
+  addButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  warningCard: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  warningText: {
+    color: '#b91c1c',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  retryButton: {
+    marginTop: 10,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: '#0ea5e9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  emptyCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    color: '#94a3b8',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  galleryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  galleryCell: {
+    width: GALLERY_CELL,
+    height: GALLERY_CELL,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#e2e8f0',
+  },
+  galleryImage: {
+    width: '100%',
+    height: '100%',
+  },
+  galleryOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(2, 6, 23, 0.55)',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  galleryUser: {
+    color: '#f8fafc',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  galleryTime: {
+    color: '#cbd5e1',
+    fontSize: 9,
+  },
+  loaderBox: {
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    paddingVertical: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loaderFish: {
+    fontSize: 36,
+  },
+  loaderLabel: {
+    color: '#94a3b8',
+    fontSize: 13,
+    marginTop: 12,
+  },
+  dayCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+  },
+  dayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  dayDate: {
+    color: '#1e293b',
+    fontSize: 14,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  scoreBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  scoreBadgeText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  dayMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  dayWeatherEmoji: {
+    fontSize: 34,
+    marginRight: 12,
+  },
+  dayMainInfo: {
+    flex: 1,
+  },
+  dayWeatherLabel: {
+    color: '#1e293b',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  dayTemps: {
+    color: '#64748b',
+    fontSize: 13,
+    marginTop: 2,
+  },
+  dayChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  dayChip: {
+    backgroundColor: '#f1f5f9',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  dayChipText: {
+    color: '#475569',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  dayVerdict: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginTop: 10,
+  },
+});
