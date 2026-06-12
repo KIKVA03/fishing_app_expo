@@ -276,22 +276,28 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
               {lake.fish_species.map((species) => {
                 const image = getFishImage(species.name_ka);
                 return (
-                  <View key={species.name_ka} style={styles.speciesCard}>
-                    <Pressable
-                      disabled={!image}
-                      onPress={() =>
-                        image &&
-                        setLightbox({ source: image, title: species.name_ka })
-                      }
-                    >
-                      {image ? (
-                        <Image source={image} style={styles.speciesImage} />
-                      ) : (
-                        <View style={[styles.speciesImage, styles.speciesImageFallback]}>
-                          <Text style={styles.speciesImageEmoji}>🐟</Text>
-                        </View>
-                      )}
-                    </Pressable>
+                  <Pressable
+                    key={species.name_ka}
+                    style={styles.speciesCard}
+                    disabled={!image}
+                    onPress={() =>
+                      image &&
+                      setLightbox({
+                        source: image,
+                        title: species.name_ka,
+                        subtitle:
+                          species.name_en ??
+                          `~${species.preferred_depth_meters} მ სიღრმეზე`,
+                      })
+                    }
+                  >
+                    {image ? (
+                      <Image source={image} style={styles.speciesImage} />
+                    ) : (
+                      <View style={[styles.speciesImage, styles.speciesImageFallback]}>
+                        <Text style={styles.speciesImageEmoji}>🐟</Text>
+                      </View>
+                    )}
                     <View style={styles.speciesInfo}>
                       <Text style={styles.speciesName}>{species.name_ka}</Text>
                       {species.name_en ? (
@@ -303,7 +309,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                         ~{species.preferred_depth_meters} მ
                       </Text>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })}
 
