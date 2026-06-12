@@ -24,6 +24,7 @@ import { useGeofencing } from '../hooks/useGeofencing';
 import { useImagePicker } from '../hooks/useImagePicker';
 import { addLakePhoto, formatTimeAgo, loadLakePhotos } from '../lib/catchStorage';
 import { getFishImage } from '../lib/fishImages';
+import { TYPE_EMOJI, regionLabel, typeLabel } from '../lib/labels';
 import { getThreeDayForecast } from '../lib/weather';
 import type { CatchPhoto, DayForecast, Lake } from '../types/fishing';
 import Lightbox from './Lightbox';
@@ -32,38 +33,6 @@ const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.7);
 const GALLERY_CELL = Math.floor((SCREEN_WIDTH - 32 - 16) / 3);
 const GEOFENCE_RADIUS_KM = 1;
-
-const TYPE_EMOJI: Record<Lake['type'], string> = {
-  lake: '🏞️',
-  reservoir: '💧',
-  river: '🌊',
-};
-
-const TYPE_LABEL: Record<Lake['type'], string> = {
-  lake: 'ტბა',
-  reservoir: 'წყალსაცავი',
-  river: 'მდინარე',
-};
-
-const REGION_NAMES: Record<string, string> = {
-  tbilisi: 'თბილისი',
-  mtskheta_mtianeti: 'მცხეთა-მთიანეთი',
-  kvemo_kartli: 'ქვემო ქართლი',
-  shida_kartli: 'შიდა ქართლი',
-  kakheti: 'კახეთი',
-  samtskhe_javakheti: 'სამცხე-ჯავახეთი',
-  racha_lechkhumi: 'რაჭა-ლეჩხუმი',
-  samegrelo_zemo_svaneti: 'სამეგრელო-ზემო სვანეთი',
-  abkhazia: 'აფხაზეთი',
-  adjara: 'აჭარა',
-  guria: 'გურია',
-  imereti: 'იმერეთი',
-};
-
-function georgianRegion(region: string): string {
-  const key = region.trim().toLowerCase().replace(/[\s-]+/g, '_');
-  return REGION_NAMES[key] ?? region;
-}
 
 interface LightboxContent {
   source: ImageSourcePropType;
@@ -253,11 +222,11 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
             {TYPE_EMOJI[lake.type]} {lake.name_ka}
           </Text>
           <Text style={styles.lakeSubtitle}>
-            {georgianRegion(lake.region)} · {lake.name_en}
+            {regionLabel(lake.region)} · {lake.name_en}
           </Text>
           <View style={styles.chipsRow}>
             <View style={styles.chip}>
-              <Text style={styles.chipText}>📍 {TYPE_LABEL[lake.type]}</Text>
+              <Text style={styles.chipText}>📍 {typeLabel(lake.type)}</Text>
             </View>
             {lake.area_km2 !== undefined ? (
               <View style={styles.chip}>

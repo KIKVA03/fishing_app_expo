@@ -39,7 +39,8 @@
         {
           "photosPermission": "ფიშმეპს სჭირდება წვდომა ფოტოებზე დაჭერილი თევზის ასატვირთად."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

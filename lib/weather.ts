@@ -1,7 +1,7 @@
 import type { DayForecast, MoonInfo, WeatherInfo } from '../types/fishing';
 import { calculateFishingScore } from './fishing';
 
-const GEORGIAN_MONTHS = [
+export const GEORGIAN_MONTHS = [
   'იანვარი',
   'თებერვალი',
   'მარტი',

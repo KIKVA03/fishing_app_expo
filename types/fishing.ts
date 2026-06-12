@@ -73,3 +73,24 @@ export interface RankTier {
   name: string;
   color: string;
 }
+
+export interface WeatherSnapshot {
+  maxTemp: number;
+  minTemp: number;
+  pressure: number;
+  windSpeed: number;
+  weatherCode: number;
+}
+
+export interface ScoreInfo {
+  label: string;
+  desc: string;
+  color: string;
+}
+
+export interface RecommendationItem {
+  lake: Lake;
+  distanceKm: number;
+  score: number;
+  weather: WeatherSnapshot | null;
+}
