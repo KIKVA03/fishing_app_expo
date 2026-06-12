@@ -20,6 +20,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import Lightbox from '../../components/Lightbox';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -141,7 +142,10 @@ export default function ProfileScreen() {
       style={styles.screen}
       contentContainerStyle={[
         styles.scrollContent,
-        { paddingTop: insets.top + 16 },
+        {
+          paddingTop: insets.top + 16,
+          paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24,
+        },
       ]}
       showsVerticalScrollIndicator={false}
     >

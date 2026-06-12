@@ -3,6 +3,7 @@ import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FishingGuidePanel from '../../components/FishingGuidePanel';
+import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import LakeSheet from '../../components/LakeSheet';
 import lakesJson from '../../data/lakesData.json';
 import { TYPE_EMOJI } from '../../lib/labels';
@@ -45,7 +46,17 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
-      <MapView ref={mapRef} style={StyleSheet.absoluteFill} initialRegion={GEORGIA_REGION}>
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        initialRegion={GEORGIA_REGION}
+        mapPadding={{
+          top: 0,
+          right: 0,
+          bottom: TAB_BAR_HEIGHT + insets.bottom,
+          left: 0,
+        }}
+      >
         {LAKES.map((lake) => (
           <Marker
             key={lake.id}

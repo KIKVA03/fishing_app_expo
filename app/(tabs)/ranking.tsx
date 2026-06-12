@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import { RANK_TIERS } from '../../lib/fishing';
 
 const SCORE_RULES = [
@@ -15,7 +16,13 @@ export default function RankingScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + 16,
+          paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24,
+        },
+      ]}
       showsVerticalScrollIndicator={false}
     >
       <Text style={styles.title}>🏆 რანკინგის სისტემა</Text>

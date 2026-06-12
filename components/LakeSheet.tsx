@@ -19,6 +19,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useGeofencing } from '../hooks/useGeofencing';
 import { useImagePicker } from '../hooks/useImagePicker';
@@ -27,6 +28,7 @@ import { getFishImage } from '../lib/fishImages';
 import { TYPE_EMOJI, regionLabel, typeLabel } from '../lib/labels';
 import { getThreeDayForecast } from '../lib/weather';
 import type { CatchPhoto, DayForecast, Lake } from '../types/fishing';
+import { TAB_BAR_HEIGHT } from './FishingTabBar';
 import Lightbox from './Lightbox';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -73,6 +75,7 @@ function BouncingFish({ label }: { label?: string }) {
 }
 
 export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
+  const insets = useSafeAreaInsets();
   const { user, openAuthModal, updateUser } = useAuth();
   const { checking, verifyProximity } = useGeofencing(GEOFENCE_RADIUS_KM);
   const { picking, pickAndCompressImage } = useImagePicker();
@@ -202,7 +205,9 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
       </Animated.View>
 
-      <Animated.View style={[styles.sheet, sheetStyle]}>
+      <Animated.View
+        style={[styles.sheet, { bottom: TAB_BAR_HEIGHT + insets.bottom }, sheetStyle]}
+      >
         <LinearGradient
           colors={['#0ea5e9', '#1e40af']}
           start={{ x: 0, y: 0 }}
