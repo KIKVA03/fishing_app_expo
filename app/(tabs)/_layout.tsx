@@ -11,8 +11,8 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: '#0f172a' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'რუკა' }} />
       <Tabs.Screen name="profile" options={{ title: 'პროფილი' }} />
+      <Tabs.Screen name="index" options={{ title: 'რუკა' }} />
       <Tabs.Screen name="ranking" options={{ title: 'რანკინგი' }} />
     </Tabs>
   );

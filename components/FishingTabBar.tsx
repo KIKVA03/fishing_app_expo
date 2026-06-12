@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import React, { useEffect } from "react";
-import { Dimensions, Pressable, StyleSheet, View } from "react-native";
+import { Dimensions, Image, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
     Easing,
     type SharedValue,
@@ -29,14 +29,14 @@ const SPRING = { damping: 15, stiffness: 170, mass: 0.8 };
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 interface TabConfig {
-    emoji: string;
+    icon: number;
     label: string;
 }
 
 const TAB_CONFIG: Record<string, TabConfig> = {
-    profile: { emoji: "👤", label: "პროფილი" },
-    index: { emoji: "🗺️", label: "რუკა" },
-    ranking: { emoji: "🏆", label: "რანკინგი" },
+    profile: { icon: require("../assets/user.png"), label: "პროფილი" },
+    index: { icon: require("../assets/map.png"), label: "რუკა" },
+    ranking: { icon: require("../assets/ranking.png"), label: "რანკინგი" },
 };
 
 function slotCenterX(index: number, count: number): number {
@@ -67,13 +67,13 @@ function buildBarPath(height: number, center: number): string {
     ].join(" ");
 }
 
-// Emoji inside the sliding circle: crossfades as the circle travels between tabs.
-function CircleEmoji({
-    emoji,
+// Icon inside the sliding circle: crossfades as the circle travels between tabs.
+function CircleIcon({
+    icon,
     index,
     position,
 }: {
-    emoji: string;
+    icon: number;
     index: number;
     position: SharedValue<number>;
 }) {
@@ -84,11 +84,15 @@ function CircleEmoji({
             transform: [{ scale: 0.4 + 0.6 * visibility }],
         };
     });
-    return <Animated.Text style={[styles.circleEmoji, style]}>{emoji}</Animated.Text>;
+    return (
+        <Animated.View style={[styles.circleIcon, style]}>
+            <Image source={icon} style={styles.circleIconImage} resizeMode="contain" />
+        </Animated.View>
+    );
 }
 
 function TabSlot({
-    emoji,
+    icon,
     label,
     index,
     position,
@@ -132,7 +136,9 @@ function TabSlot({
             accessibilityState={{ selected: focused }}
             accessibilityLabel={label}
         >
-            <Animated.Text style={[styles.tabEmoji, iconStyle]}>{emoji}</Animated.Text>
+            <Animated.View style={[styles.tabIcon, iconStyle]}>
+                <Image source={icon} style={styles.tabIconImage} resizeMode="contain" />
+            </Animated.View>
             <Animated.Text style={[styles.tabLabel, labelStyle]} numberOfLines={1}>
                 {label}
             </Animated.Text>
@@ -205,9 +211,9 @@ export default function FishingTabBar({ state, navigation }: BottomTabBarProps) 
                     const config = TAB_CONFIG[route.name];
                     if (!config) return null;
                     return (
-                        <CircleEmoji
+                        <CircleIcon
                             key={route.key}
-                            emoji={config.emoji}
+                            icon={config.icon}
                             index={index}
                             position={position}
                         />
@@ -266,18 +272,23 @@ const styles = StyleSheet.create({
         width: FAB_SIZE,
         height: FAB_SIZE,
         borderRadius: 999,
-        backgroundColor: "#10b981",
+        backgroundColor: "#ffffff",
+        borderWidth: 1,
+        borderColor: "#e2e8f0",
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: "#047857",
-        shadowOpacity: 0.4,
+        shadowColor: "#0f172a",
+        shadowOpacity: 0.2,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 5 },
         elevation: 8,
     },
-    circleEmoji: {
+    circleIcon: {
         position: "absolute",
-        fontSize: 24,
+    },
+    circleIconImage: {
+        width: 33,
+        height: 33,
     },
     row: {
         position: "absolute",
@@ -292,15 +303,18 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    tabEmoji: {
-        fontSize: 23,
-        marginBottom: 10,
+    tabIcon: {
+        marginBottom: 12,
+    },
+    tabIconImage: {
+        width: 28,
+        height: 28,
     },
     tabLabel: {
         position: "absolute",
-        bottom: 7,
+        bottom: 6,
         color: "#0ea5e9",
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: "800",
     },
 });

@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FishingGuidePanel from '../../components/FishingGuidePanel';
 import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import LakeSheet from '../../components/LakeSheet';
 import lakesJson from '../../data/lakesData.json';
-import { TYPE_EMOJI } from '../../lib/labels';
 import type { Lake } from '../../types/fishing';
+
+const MARKER_ICON = require('../../assets/fishing-area.png');
+const MAGNIFIER_ICON = require('../../assets/magnifier.png');
 
 const LAKES = lakesJson as unknown as Lake[];
 
@@ -61,13 +63,11 @@ export default function MapScreen() {
           <Marker
             key={lake.id}
             coordinate={lake.coordinates}
-            anchor={{ x: 0.5, y: 0.5 }}
+            anchor={{ x: 0.5, y: 1 }}
             tracksViewChanges={false}
             onPress={() => setSelectedLake(lake)}
           >
-            <View style={styles.markerBubble}>
-              <Text style={styles.markerEmoji}>{TYPE_EMOJI[lake.type]}</Text>
-            </View>
+            <Image source={MARKER_ICON} style={styles.markerImage} resizeMode="contain" />
           </Marker>
         ))}
       </MapView>
@@ -77,7 +77,7 @@ export default function MapScreen() {
         onPress={() => setGuideOpen(true)}
         accessibilityLabel="სად ვითევზაო?"
       >
-        <Text style={styles.guideIcon}>🔍</Text>
+        <Image source={MAGNIFIER_ICON} style={styles.guideIcon} resizeMode="contain" />
         {SHOW_GUIDE_LABEL ? (
           <Text style={styles.guideLabel}>სად ვითევზაო?</Text>
         ) : null}
@@ -107,15 +107,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0f172a',
   },
-  markerBubble: {
-    backgroundColor: '#ffffff',
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: '#0ea5e9',
-    padding: 5,
-  },
-  markerEmoji: {
-    fontSize: 16,
+  markerImage: {
+    width: 40,
+    height: 40,
   },
   guideButton: {
     position: 'absolute',
@@ -134,7 +128,8 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   guideIcon: {
-    fontSize: 17,
+    width: 19,
+    height: 19,
   },
   guideLabel: {
     color: '#1e293b',
