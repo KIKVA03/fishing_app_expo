@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
@@ -12,6 +13,11 @@ import type { Lake } from '../../types/fishing';
 const MARKER_ICON = require('../../assets/fishing-area.png');
 const MAGNIFIER_ICON = require('../../assets/magnifier.png');
 
+interface Coords {
+  latitude: number;
+  longitude: number;
+}
+
 const LAKES = lakesJson as unknown as Lake[];
 
 const SHOW_GUIDE_LABEL = Dimensions.get('window').width >= 360;
@@ -22,6 +28,28 @@ const GEORGIA_REGION = {
   latitudeDelta: 3.5,
   longitudeDelta: 3.5,
 };
+
+// User's current location: a teal dot with a soft ring. A short tracking window
+// avoids Android (Google Maps) snapshotting it blank before layout.
+function UserLocationMarker({ coordinate }: { coordinate: Coords }) {
+  const [tracksChanges, setTracksChanges] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setTracksChanges(false), 1500);
+    return () => clearTimeout(timer);
+  }, [coordinate.latitude, coordinate.longitude]);
+  return (
+    <Marker
+      coordinate={coordinate}
+      anchor={{ x: 0.5, y: 0.5 }}
+      tracksViewChanges={tracksChanges}
+      accessibilityLabel="თქვენი მდებარეობა"
+    >
+      <View style={styles.userRing}>
+        <View style={styles.userDot} />
+      </View>
+    </Marker>
+  );
+}
 
 function LakeMarker({ lake, onPress }: { lake: Lake; onPress: () => void }) {
   // Android (Google Maps) snapshots the marker view immediately. If we freeze it
@@ -51,6 +79,7 @@ export default function MapScreen() {
   const flyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedLake, setSelectedLake] = useState<Lake | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [userLocation, setUserLocation] = useState<Coords | null>(null);
 
   useEffect(
     () => () => {
@@ -58,6 +87,39 @@ export default function MapScreen() {
     },
     []
   );
+
+  // Resolve the device location once for the "you are here" pin (no pin if denied).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (!cancelled) {
+          setUserLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        }
+      } catch {
+        // Location unavailable — simply no pin.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const recenterOnUser = () => {
+    if (!userLocation) return;
+    mapRef.current?.animateToRegion(
+      { ...userLocation, latitudeDelta: 0.5, longitudeDelta: 0.5 },
+      800
+    );
+  };
 
   const handleGuideSelect = (lake: Lake) => {
     setGuideOpen(false);
@@ -89,7 +151,18 @@ export default function MapScreen() {
             onPress={() => setSelectedLake(lake)}
           />
         ))}
+        {userLocation ? <UserLocationMarker coordinate={userLocation} /> : null}
       </MapView>
+
+      {userLocation ? (
+        <Pressable
+          style={[styles.recenterButton, { bottom: insets.bottom + TAB_BAR_HEIGHT + 16 }]}
+          onPress={recenterOnUser}
+          accessibilityLabel="ჩემს მდებარეობაზე გადასვლა"
+        >
+          <Text style={styles.recenterIcon}>📍</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable
         style={[styles.guideButton, { top: insets.top + 10 }]}
@@ -136,6 +209,42 @@ const styles = StyleSheet.create({
   markerImage: {
     width: 40,
     height: 40,
+  },
+  userRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 999,
+    backgroundColor: 'rgba(20, 184, 166, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  userDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 999,
+    backgroundColor: '#14b8a6',
+    borderWidth: 2,
+    borderColor: '#ffffff',
+  },
+  recenterButton: {
+    position: 'absolute',
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
+  },
+  recenterIcon: {
+    fontSize: 20,
   },
   guideButton: {
     position: 'absolute',
