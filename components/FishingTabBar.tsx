@@ -40,6 +40,10 @@ const TAB_CONFIG: Record<string, TabConfig> = {
     ranking: { icon: require("../assets/ranking.png"), label: "რანკინგი" },
 };
 
+// Left-to-right tab order, kept separate from the navigator's route order so the
+// map can be the initial screen while profile still sits on the left.
+const VISUAL_ORDER = ["profile", "index", "ranking"];
+
 function slotCenterX(index: number, count: number): number {
     "worklet";
     return ROW_PADDING + ((index + 0.5) * (SCREEN_WIDTH - ROW_PADDING * 2)) / count;
@@ -150,20 +154,26 @@ function TabSlot({
 export default function FishingTabBar({ state, navigation }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
     const barHeight = TAB_BAR_HEIGHT + insets.bottom;
-    const tabCount = state.routes.length;
 
-    const position = useSharedValue(state.index);
+    const orderedRoutes = VISUAL_ORDER.map((name) =>
+        state.routes.find((route) => route.name === name),
+    ).filter((route): route is (typeof state.routes)[number] => Boolean(route));
+    const tabCount = orderedRoutes.length;
+    const activeRouteName = state.routes[state.index]?.name;
+    const activeVisualIndex = Math.max(0, VISUAL_ORDER.indexOf(activeRouteName));
+
+    const position = useSharedValue(activeVisualIndex);
     const dip = useSharedValue(0);
     const pressed = useSharedValue(0);
     const entrance = useSharedValue(1);
 
     useEffect(() => {
-        position.value = withSpring(state.index, SPRING);
+        position.value = withSpring(activeVisualIndex, SPRING);
         dip.value = withSequence(
             withTiming(7, { duration: 110, easing: Easing.out(Easing.quad) }),
             withSpring(0, SPRING),
         );
-    }, [state.index, position, dip]);
+    }, [activeVisualIndex, position, dip]);
 
     useEffect(() => {
         entrance.value = withSpring(0, { damping: 16, stiffness: 140 });
@@ -228,7 +238,7 @@ export default function FishingTabBar({ state, navigation }: BottomTabBarProps) 
                     end={{ x: 1, y: 1 }}
                     style={StyleSheet.absoluteFill}
                 />
-                {state.routes.map((route, index) => {
+                {orderedRoutes.map((route, index) => {
                     const config = TAB_CONFIG[route.name];
                     if (!config) return null;
                     return (
@@ -243,10 +253,10 @@ export default function FishingTabBar({ state, navigation }: BottomTabBarProps) 
             </Animated.View>
 
             <View style={[styles.row, { bottom: insets.bottom }]} pointerEvents="box-none">
-                {state.routes.map((route, index) => {
+                {orderedRoutes.map((route, index) => {
                     const config = TAB_CONFIG[route.name];
                     if (!config) return null;
-                    const focused = state.index === index;
+                    const focused = route.name === activeRouteName;
                     return (
                         <TabSlot
                             key={route.key}

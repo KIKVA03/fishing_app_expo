@@ -23,6 +23,28 @@ const GEORGIA_REGION = {
   longitudeDelta: 3.5,
 };
 
+function LakeMarker({ lake, onPress }: { lake: Lake; onPress: () => void }) {
+  // Android (Google Maps) snapshots the marker view immediately. If we freeze it
+  // before the PNG decodes, the pin renders blank — so keep tracking changes
+  // until the image loads, then stop for performance.
+  const [tracksChanges, setTracksChanges] = useState(true);
+  return (
+    <Marker
+      coordinate={lake.coordinates}
+      anchor={{ x: 0.5, y: 1 }}
+      tracksViewChanges={tracksChanges}
+      onPress={onPress}
+    >
+      <Image
+        source={MARKER_ICON}
+        style={styles.markerImage}
+        resizeMode="contain"
+        onLoad={() => setTracksChanges(false)}
+      />
+    </Marker>
+  );
+}
+
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
@@ -61,15 +83,11 @@ export default function MapScreen() {
         }}
       >
         {LAKES.map((lake) => (
-          <Marker
+          <LakeMarker
             key={lake.id}
-            coordinate={lake.coordinates}
-            anchor={{ x: 0.5, y: 1 }}
-            tracksViewChanges={false}
+            lake={lake}
             onPress={() => setSelectedLake(lake)}
-          >
-            <Image source={MARKER_ICON} style={styles.markerImage} resizeMode="contain" />
-          </Marker>
+          />
         ))}
       </MapView>
 
