@@ -27,11 +27,11 @@ export function haversineKm(
   );
 }
 
-// ── Score (0–100), base 55. Pressure is mean-sea-level (hPa, ideal ≈ 1013) —
-// surface pressure would punish high-altitude lakes permanently.
+// ── Fishing score (0–100), additive from a base of 55. Pressure ideal ≈ 1013 hPa.
 export function calculateFishingScore(weather: WeatherSnapshot): number {
   let score = 55;
 
+  // წნევა (hPa) — closer to 1013 is better.
   const pressureDelta = Math.abs(weather.pressure - 1013);
   if (pressureDelta <= 3) score += 30;
   else if (pressureDelta <= 8) score += 20;
@@ -39,35 +39,26 @@ export function calculateFishingScore(weather: WeatherSnapshot): number {
   else if (pressureDelta <= 25) score += 0;
   else score -= 20;
 
+  // ქარი (km/h) — a light breeze is ideal.
   const wind = weather.windSpeed;
-  if (wind <= 5) score += 15;
-  else if (wind <= 10) score += 20;
+  if (wind <= 10) score += 20;
   else if (wind <= 20) score += 10;
-  else if (wind <= 30) score -= 5;
+  else if (wind <= 30) score += 0;
   else score -= 20;
 
-  score += weatherCodeDelta(weather.weatherCode);
+  // ამინდის კოდი (WMO) — partly cloudy is best; thunderstorms are worst.
+  const code = weather.weatherCode;
+  if (code >= 1 && code <= 3) score += 20;
+  else if (code === 0) score += 10;
+  else if (code >= 51 && code <= 55) score += 10;
+  else if (code >= 95) score -= 20;
 
+  // ტემპერატურა — avg of max/min.
   const avgTemp = (weather.maxTemp + weather.minTemp) / 2;
   if (avgTemp >= 15 && avgTemp <= 22) score += 10;
-  else if (avgTemp >= 10 && avgTemp <= 28) score += 5;
-  else if (avgTemp >= 5 && avgTemp <= 9) score += 0;
-  else if (avgTemp >= 0 && avgTemp <= 4) score -= 5;
-  else score -= 10;
+  else if (avgTemp < 0) score -= 10;
 
   return Math.max(0, Math.min(100, Math.round(score)));
-}
-
-function weatherCodeDelta(code: number): number {
-  if (code === 0) return 10;
-  if (code >= 1 && code <= 3) return 20;
-  if (code >= 4 && code <= 48) return 5;
-  if (code >= 51 && code <= 55) return 10;
-  if (code >= 61 && code <= 67) return -5;
-  if (code >= 71 && code <= 82) return -10;
-  if (code >= 83 && code <= 86) return -15;
-  if (code >= 95) return -20;
-  return 0;
 }
 
 export function getScoreInfo(score: number): ScoreInfo {
@@ -199,7 +190,7 @@ interface GuideMeteoResponse {
   daily?: {
     temperature_2m_max?: (number | null)[];
     temperature_2m_min?: (number | null)[];
-    pressure_msl_mean?: (number | null)[];
+    surface_pressure_mean?: (number | null)[];
     wind_speed_10m_max?: (number | null)[];
     weather_code?: (number | null)[];
   };
@@ -213,7 +204,7 @@ export async function fetchLakeDayWeather(
   const url =
     'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${lake.coordinates.latitude}&longitude=${lake.coordinates.longitude}` +
-    '&daily=temperature_2m_max,temperature_2m_min,pressure_msl_mean,wind_speed_10m_max,weather_code' +
+    '&daily=temperature_2m_max,temperature_2m_min,surface_pressure_mean,wind_speed_10m_max,weather_code' +
     `&start_date=${dateISO}&end_date=${dateISO}&timezone=auto`;
 
   const response = await fetch(url, { signal });
@@ -222,7 +213,7 @@ export async function fetchLakeDayWeather(
   const daily = data.daily;
   const maxTemp = daily?.temperature_2m_max?.[0];
   const minTemp = daily?.temperature_2m_min?.[0];
-  const pressure = daily?.pressure_msl_mean?.[0];
+  const pressure = daily?.surface_pressure_mean?.[0];
   const windSpeed = daily?.wind_speed_10m_max?.[0];
   const weatherCode = daily?.weather_code?.[0];
   if (
