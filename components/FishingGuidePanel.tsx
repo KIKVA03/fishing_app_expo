@@ -169,7 +169,7 @@ function RecommendationCard({
         <View style={styles.scorePanel}>
           <View style={styles.scorePanelHeader}>
             <Text style={[styles.scoreLabel, { color: scoreInfo.color }]}>
-              🎣 {scoreInfo.label}
+              {scoreInfo.emoji} {scoreInfo.label}
             </Text>
             <Text style={[styles.scorePercent, { color: scoreInfo.color }]}>
               {item.score}%
@@ -204,10 +204,27 @@ function RecommendationCard({
             </Text>
           </View>
           <View style={[styles.pill, styles.pillWind]}>
-            <Text style={styles.pillText}>💨 {item.weather.windSpeed} კმ/სთ</Text>
+            <Text style={styles.pillText}>
+              💨 {Math.round(item.weather.windSpeed / 3.6)} მ/წ
+            </Text>
           </View>
           <View style={[styles.pill, styles.pillPressure]}>
             <Text style={styles.pillText}>🧭 {item.weather.pressure} hPa</Text>
+          </View>
+          <View style={[styles.pill, styles.pillPressure]}>
+            <Text style={styles.pillText}>
+              {item.weather.pressureTrend <= -1
+                ? '📉'
+                : item.weather.pressureTrend >= 1
+                  ? '📈'
+                  : '➡️'}{' '}
+              {item.weather.pressureTrend === 0
+                ? 'სტაბ.'
+                : `${item.weather.pressureTrend > 0 ? '+' : ''}${item.weather.pressureTrend} hPa`}
+            </Text>
+          </View>
+          <View style={[styles.pill, styles.pillWeather]}>
+            <Text style={styles.pillText}>{item.weather.moonEmoji} მთვარე</Text>
           </View>
         </View>
       ) : null}

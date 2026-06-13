@@ -26,9 +26,10 @@ import { useImagePicker } from '../hooks/useImagePicker';
 import { addLakePhoto, formatTimeAgo, loadLakePhotos } from '../lib/catchStorage';
 import { getFishImage } from '../lib/fishImages';
 import { TYPE_EMOJI, regionLabel, typeLabel } from '../lib/labels';
-import { getThreeDayForecast } from '../lib/weather';
-import type { CatchPhoto, DayForecast, Lake } from '../types/fishing';
+import { getHourlyForecast, getThreeDayForecast } from '../lib/weather';
+import type { CatchPhoto, DayForecast, HourForecast, Lake } from '../types/fishing';
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
+import HourlyModal from './HourlyModal';
 import Lightbox from './Lightbox';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -92,6 +93,10 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
+  const [hourlyDay, setHourlyDay] = useState<DayForecast | null>(null);
+  const [hourlyData, setHourlyData] = useState<HourForecast[] | null>(null);
+  const [hourlyLoading, setHourlyLoading] = useState(false);
+  const [hourlyError, setHourlyError] = useState<string | null>(null);
 
   const translateY = useSharedValue(SHEET_HEIGHT);
   const backdropOpacity = useSharedValue(0);
@@ -151,6 +156,36 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
       setWeatherLoading(false);
     }
   }, [lake.coordinates.latitude, lake.coordinates.longitude]);
+
+  const loadHourly = useCallback(
+    async (day: DayForecast) => {
+      setHourlyLoading(true);
+      setHourlyError(null);
+      setHourlyData(null);
+      try {
+        const hours = await getHourlyForecast(
+          lake.coordinates.latitude,
+          lake.coordinates.longitude,
+          day.dateISO
+        );
+        setHourlyData(hours);
+      } catch (fetchError) {
+        setHourlyError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : 'ამინდის ჩატვირთვა ვერ მოხერხდა'
+        );
+      } finally {
+        setHourlyLoading(false);
+      }
+    },
+    [lake.coordinates.latitude, lake.coordinates.longitude]
+  );
+
+  const openHourly = (day: DayForecast) => {
+    setHourlyDay(day);
+    void loadHourly(day);
+  };
 
   const switchTab = (tab: SheetTab) => {
     setActiveTab(tab);
@@ -437,11 +472,11 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                     <View style={styles.dayChipsRow}>
                       <View style={styles.dayChip}>
                         <Text style={styles.dayChipText}>
-                          💨 {day.windSpeed} კმ/სთ {day.windCompass}
+                          💨 {Math.round(day.windSpeed / 3.6)} მ/წ {day.windCompass}
                         </Text>
                       </View>
                       <View style={styles.dayChip}>
-                        <Text style={styles.dayChipText}>🔽 {day.pressure} მმ ვწყ.სვ.</Text>
+                        <Text style={styles.dayChipText}>🔽 {day.pressure} hPa</Text>
                       </View>
                       <View style={styles.dayChip}>
                         <Text style={styles.dayChipText}>
@@ -449,11 +484,19 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                         </Text>
                       </View>
                     </View>
-                    <Text
-                      style={[styles.dayVerdict, { color: day.fishingScore.color }]}
-                    >
-                      {day.fishingScore.emoji} თევზაობა: {day.fishingScore.label}
-                    </Text>
+                    <View style={styles.dayFooterRow}>
+                      <Text
+                        style={[styles.dayVerdict, { color: day.fishingScore.color }]}
+                      >
+                        {day.fishingScore.emoji} თევზაობა: {day.fishingScore.label}
+                      </Text>
+                      <Pressable
+                        style={styles.detailButton}
+                        onPress={() => openHourly(day)}
+                      >
+                        <Text style={styles.detailButtonText}>🕐 დეტალურად</Text>
+                      </Pressable>
+                    </View>
                   </LinearGradient>
                 ))
               ) : null}
@@ -468,6 +511,17 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
         title={lightbox?.title}
         subtitle={lightbox?.subtitle}
         onClose={() => setLightbox(null)}
+      />
+
+      <HourlyModal
+        visible={hourlyDay !== null}
+        lakeName={lake.name_ka}
+        dateLabel={hourlyDay?.dateFull ?? ''}
+        hours={hourlyData}
+        loading={hourlyLoading}
+        error={hourlyError}
+        onClose={() => setHourlyDay(null)}
+        onRetry={() => hourlyDay && loadHourly(hourlyDay)}
       />
     </View>
   );
@@ -833,9 +887,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  dayFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    gap: 8,
+  },
   dayVerdict: {
     fontSize: 13,
     fontWeight: '800',
-    marginTop: 10,
+    flexShrink: 1,
+  },
+  detailButton: {
+    height: 34,
+    borderRadius: 999,
+    backgroundColor: 'rgba(45, 212, 191, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailButtonText: {
+    color: '#5eead4',
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

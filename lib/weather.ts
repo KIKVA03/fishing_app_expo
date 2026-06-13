@@ -1,5 +1,5 @@
-import type { DayForecast, MoonInfo, WeatherInfo } from '../types/fishing';
-import { calculateFishingScore } from './fishing';
+import type { DayForecast, HourForecast, MoonInfo, WeatherSnapshot } from '../types/fishing';
+import { calculateFishingScore, getScoreInfo, getWeatherInfo } from './fishingScore';
 
 export const GEORGIAN_MONTHS = [
   'იანვარი',
@@ -41,19 +41,6 @@ const GEORGIAN_WEEKDAYS = [
   'შაბათი',
 ];
 
-export function weatherFromWmoCode(code: number): WeatherInfo {
-  if (code === 0) return { emoji: '☀️', label: 'მზიანი' };
-  if (code >= 1 && code <= 3) return { emoji: '🌤️', label: 'ნაწილობრივ მოღრუბლული' };
-  if (code === 45 || code === 48) return { emoji: '🌫️', label: 'ნისლიანი' };
-  if (code >= 51 && code <= 57) return { emoji: '🌦️', label: 'ჟინჟლავს' };
-  if (code >= 61 && code <= 67) return { emoji: '🌧️', label: 'წვიმიანი' };
-  if (code >= 71 && code <= 77) return { emoji: '❄️', label: 'თოვლიანი' };
-  if (code >= 80 && code <= 82) return { emoji: '🌧️', label: 'თქეშიანი წვიმა' };
-  if (code === 85 || code === 86) return { emoji: '🌨️', label: 'თოვლის თქეში' };
-  if (code >= 95) return { emoji: '⛈️', label: 'ჭექა-ქუხილი' };
-  return { emoji: '🌥️', label: 'მოღრუბლული' };
-}
-
 const COMPASS_DIRECTIONS = [
   'ჩრდ.',
   'ჩრდ-აღმ.',
@@ -93,8 +80,6 @@ export function getMoonPhase(date: Date): MoonInfo & { phaseIndex: number } {
   return { ...MOON_PHASES[phaseIndex], phaseIndex };
 }
 
-export const HPA_TO_MMHG = 0.750062;
-
 interface OpenMeteoResponse {
   daily?: {
     time: string[];
@@ -103,13 +88,13 @@ interface OpenMeteoResponse {
     temperature_2m_min: number[];
     wind_speed_10m_max: number[];
     wind_direction_10m_dominant: number[];
-  };
-  hourly?: {
-    time: string[];
-    surface_pressure: number[];
+    pressure_msl_mean: number[];
   };
 }
 
+// Uses the same FAI scoring and msl-pressure source as the guide, so a lake's day
+// here matches what the guide shows for that same day. past_days=1 supplies the
+// previous day for the pressure trend: index 0 is yesterday, 1..3 are forecast days.
 export async function getThreeDayForecast(
   latitude: number,
   longitude: number
@@ -117,8 +102,8 @@ export async function getThreeDayForecast(
   const url =
     'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}` +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant' +
-    '&hourly=surface_pressure&forecast_days=3&timezone=auto';
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,pressure_msl_mean' +
+    '&past_days=1&forecast_days=3&timezone=auto';
 
   const response = await fetch(url);
   if (!response.ok) {
@@ -126,52 +111,84 @@ export async function getThreeDayForecast(
   }
   const data = (await response.json()) as OpenMeteoResponse;
   const daily = data.daily;
-  const hourly = data.hourly;
-  if (!daily || !hourly) {
+  if (!daily) {
     throw new Error('ამინდის მონაცემები ვერ მოიძებნა');
   }
 
-  const pressureByDay = new Map<string, number[]>();
-  hourly.time.forEach((hourIso, index) => {
-    const value = hourly.surface_pressure[index];
-    if (typeof value !== 'number') return;
-    const day = hourIso.slice(0, 10);
-    const values = pressureByDay.get(day) ?? [];
-    values.push(value);
-    pressureByDay.set(day, values);
-  });
-
-  const averagePressureMmHg = (day: string): number => {
-    const values = pressureByDay.get(day);
-    if (!values || values.length === 0) return 760;
-    const meanHpa = values.reduce((sum, v) => sum + v, 0) / values.length;
-    return Math.round(meanHpa * HPA_TO_MMHG);
-  };
-
-  return daily.time.map((dayIso, i) => {
-    const [year, month, day] = dayIso.split('-').map(Number);
+  const forecasts: DayForecast[] = [];
+  for (let i = 1; i < daily.time.length; i += 1) {
+    const [year, month, day] = daily.time[i].split('-').map(Number);
     const date = new Date(year, month - 1, day);
     const moon = getMoonPhase(date);
-    const pressure = averagePressureMmHg(dayIso);
-    const fishingScore = calculateFishingScore({
-      pressureMmHg: pressure,
-      windSpeedKmh: daily.wind_speed_10m_max[i],
-      temperatureC: (daily.temperature_2m_max[i] + daily.temperature_2m_min[i]) / 2,
-      weatherCode: daily.weather_code[i],
-      moonPhaseIndex: moon.phaseIndex,
-    });
-
-    return {
-      dateShort: `${day} ${GEORGIAN_MONTHS_SHORT[month - 1]}`,
-      dateFull: `${GEORGIAN_WEEKDAYS[date.getDay()]}, ${day} ${GEORGIAN_MONTHS[month - 1]}`,
+    const snapshot: WeatherSnapshot = {
       maxTemp: Math.round(daily.temperature_2m_max[i]),
       minTemp: Math.round(daily.temperature_2m_min[i]),
-      pressure,
+      pressure: Math.round(daily.pressure_msl_mean[i]),
       windSpeed: Math.round(daily.wind_speed_10m_max[i]),
-      windCompass: windDegreesToCompass(daily.wind_direction_10m_dominant[i]),
-      weather: weatherFromWmoCode(daily.weather_code[i]),
-      moon: { emoji: moon.emoji, name: moon.name },
-      fishingScore,
+      weatherCode: daily.weather_code[i],
+      pressureTrend: Math.round(
+        daily.pressure_msl_mean[i] - daily.pressure_msl_mean[i - 1]
+      ),
+      moonPhaseIndex: moon.phaseIndex,
+      moonEmoji: moon.emoji,
     };
-  });
+    const score = calculateFishingScore(snapshot);
+    const info = getScoreInfo(score);
+    forecasts.push({
+      dateISO: daily.time[i],
+      dateShort: `${day} ${GEORGIAN_MONTHS_SHORT[month - 1]}`,
+      dateFull: `${GEORGIAN_WEEKDAYS[date.getDay()]}, ${day} ${GEORGIAN_MONTHS[month - 1]}`,
+      maxTemp: snapshot.maxTemp,
+      minTemp: snapshot.minTemp,
+      pressure: snapshot.pressure,
+      windSpeed: snapshot.windSpeed,
+      windCompass: windDegreesToCompass(daily.wind_direction_10m_dominant[i]),
+      weather: getWeatherInfo(daily.weather_code[i]),
+      moon: { emoji: moon.emoji, name: moon.name },
+      fishingScore: { score, label: info.label, emoji: info.emoji, color: info.color },
+    });
+  }
+  return forecasts;
+}
+
+interface HourlyMeteoResponse {
+  hourly?: {
+    time: string[];
+    temperature_2m: number[];
+    weather_code: number[];
+    wind_speed_10m: number[];
+    pressure_msl: number[];
+    precipitation_probability: (number | null)[];
+  };
+}
+
+// Hour-by-hour weather for a single lake on a single day (for the detail modal).
+export async function getHourlyForecast(
+  latitude: number,
+  longitude: number,
+  dateISO: string
+): Promise<HourForecast[]> {
+  const url =
+    'https://api.open-meteo.com/v1/forecast' +
+    `?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}` +
+    '&hourly=temperature_2m,weather_code,wind_speed_10m,pressure_msl,precipitation_probability' +
+    `&start_date=${dateISO}&end_date=${dateISO}&timezone=auto`;
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error('ამინდის სერვისი დროებით მიუწვდომელია');
+  }
+  const data = (await response.json()) as HourlyMeteoResponse;
+  const hourly = data.hourly;
+  if (!hourly) {
+    throw new Error('ამინდის მონაცემები ვერ მოიძებნა');
+  }
+  return hourly.time.map((iso, i) => ({
+    hour: iso.slice(11, 16),
+    temp: Math.round(hourly.temperature_2m[i]),
+    weather: getWeatherInfo(hourly.weather_code[i]),
+    windSpeed: Math.round(hourly.wind_speed_10m[i]),
+    pressure: Math.round(hourly.pressure_msl[i]),
+    precipProb: Math.round(hourly.precipitation_probability[i] ?? 0),
+  }));
 }

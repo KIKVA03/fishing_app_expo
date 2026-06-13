@@ -54,6 +54,7 @@ export interface FishingScore {
 }
 
 export interface DayForecast {
+  dateISO: string;
   dateShort: string;
   dateFull: string;
   maxTemp: number;
@@ -64,6 +65,15 @@ export interface DayForecast {
   weather: WeatherInfo;
   moon: MoonInfo;
   fishingScore: FishingScore;
+}
+
+export interface HourForecast {
+  hour: string; // "14:00"
+  temp: number; // °C
+  weather: WeatherInfo;
+  windSpeed: number; // km/h
+  pressure: number; // hPa (msl)
+  precipProb: number; // %
 }
 
 export interface RankTier {
@@ -80,10 +90,14 @@ export interface WeatherSnapshot {
   pressure: number;
   windSpeed: number;
   weatherCode: number;
+  pressureTrend: number; // selected day − previous day (hPa)
+  moonPhaseIndex: number; // 0–7
+  moonEmoji: string;
 }
 
 export interface ScoreInfo {
   label: string;
+  emoji: string;
   desc: string;
   color: string;
 }

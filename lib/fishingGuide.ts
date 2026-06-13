@@ -1,12 +1,10 @@
 import { haversineDistanceKm, type GeoPoint } from '../hooks/useGeofencing';
-import type {
-  Lake,
-  RecommendationItem,
-  ScoreInfo,
-  WeatherInfo,
-  WeatherSnapshot,
-} from '../types/fishing';
-import { GEORGIAN_MONTHS } from './weather';
+import type { Lake, RecommendationItem, WeatherSnapshot } from '../types/fishing';
+import { calculateFishingScore } from './fishingScore';
+import { GEORGIAN_MONTHS, getMoonPhase } from './weather';
+
+// Scoring + condition labels are shared with the lake modal via ./fishingScore.
+export { getScoreInfo, getWeatherInfo } from './fishingScore';
 
 export const DEFAULT_LOCATION: GeoPoint = { latitude: 41.7151, longitude: 44.8271 }; // თბილისი
 export const LOCATION_TIMEOUT_MS = 6000;
@@ -25,77 +23,6 @@ export function haversineKm(
       { latitude: lat2, longitude: lon2 }
     )
   );
-}
-
-// ── Fishing score (0–100), additive from a base of 55. Pressure ideal ≈ 1013 hPa.
-export function calculateFishingScore(weather: WeatherSnapshot): number {
-  let score = 55;
-
-  // წნევა (hPa) — closer to 1013 is better.
-  const pressureDelta = Math.abs(weather.pressure - 1013);
-  if (pressureDelta <= 3) score += 30;
-  else if (pressureDelta <= 8) score += 20;
-  else if (pressureDelta <= 15) score += 10;
-  else if (pressureDelta <= 25) score += 0;
-  else score -= 20;
-
-  // ქარი (km/h) — a light breeze is ideal.
-  const wind = weather.windSpeed;
-  if (wind <= 10) score += 20;
-  else if (wind <= 20) score += 10;
-  else if (wind <= 30) score += 0;
-  else score -= 20;
-
-  // ამინდის კოდი (WMO) — partly cloudy is best; thunderstorms are worst.
-  const code = weather.weatherCode;
-  if (code >= 1 && code <= 3) score += 20;
-  else if (code === 0) score += 10;
-  else if (code >= 51 && code <= 55) score += 10;
-  else if (code >= 95) score -= 20;
-
-  // ტემპერატურა — avg of max/min.
-  const avgTemp = (weather.maxTemp + weather.minTemp) / 2;
-  if (avgTemp >= 15 && avgTemp <= 22) score += 10;
-  else if (avgTemp < 0) score -= 10;
-
-  return Math.max(0, Math.min(100, Math.round(score)));
-}
-
-export function getScoreInfo(score: number): ScoreInfo {
-  if (score >= 80) {
-    return { label: 'იდეალური! 🎣', desc: 'სრულყოფილი პირობები', color: '#10b981' };
-  }
-  if (score >= 65) {
-    return { label: 'კარგი 👍', desc: 'ხელსაყრელი პირობები', color: '#22c55e' };
-  }
-  if (score >= 50) {
-    return { label: 'საშუალო 🤔', desc: 'გასაბედი ამინდია', color: '#f59e0b' };
-  }
-  if (score >= 35) {
-    return { label: 'სუსტი ⚠️', desc: 'არახელსაყრელი', color: '#f97316' };
-  }
-  return { label: 'ცუდი 🌧️', desc: 'ცუდი პირობები', color: '#ef4444' };
-}
-
-export function getWeatherInfo(code: number): WeatherInfo {
-  if (code === 0) return { emoji: '☀️', label: 'მზიანი' };
-  if (code === 1) return { emoji: '🌤️', label: 'ძირითადად მზიანი' };
-  if (code === 2) return { emoji: '⛅', label: 'ნაწილობრივ მოღრუბლული' };
-  if (code === 3) return { emoji: '☁️', label: 'მოღრუბლული' };
-  if (code === 45 || code === 48) return { emoji: '🌫️', label: 'ნისლი' };
-  if (code === 51 || code === 53) return { emoji: '🌦️', label: 'წვიმიანი (სუსტი)' };
-  if (code === 55) return { emoji: '🌧️', label: 'წვიმიანი' };
-  if (code === 61 || code === 63) return { emoji: '🌧️', label: 'წვიმა' };
-  if (code === 65) return { emoji: '🌧️', label: 'ძლიერი წვიმა' };
-  if (code === 71 || code === 73) return { emoji: '❄️', label: 'თოვლი' };
-  if (code === 75) return { emoji: '❄️', label: 'ძლიერი თოვლი' };
-  if (code === 77) return { emoji: '🌨️', label: 'სეტყვა' };
-  if (code === 80 || code === 81) return { emoji: '🌦️', label: 'ხანმოკლე წვიმა' };
-  if (code === 82) return { emoji: '⛈️', label: 'ძლიერი ხანმოკლე წვიმა' };
-  if (code === 85 || code === 86) return { emoji: '🌨️', label: 'თოვლის მონაკვეთები' };
-  if (code === 95) return { emoji: '⛈️', label: 'ჭექა-ქუხილი' };
-  if (code === 96 || code === 99) return { emoji: '⛈️', label: 'ჭექა-ქუხილი სეტყვით' };
-  return { emoji: '🌡️', label: 'უცნობი' };
 }
 
 // ── Dates (local time, not UTC — toISOString would shift the date before 4am in Georgia)
@@ -185,12 +112,13 @@ export function nearestCity(point: GeoPoint): { name: string; distanceKm: number
   return { name: best.name, distanceKm: Math.round(bestDistance) };
 }
 
-// ── Weather fetch (single lake, single day)
+// ── Weather fetch: previous day + selected day, so we can read the pressure trend.
 interface GuideMeteoResponse {
   daily?: {
+    time?: string[];
     temperature_2m_max?: (number | null)[];
     temperature_2m_min?: (number | null)[];
-    surface_pressure_mean?: (number | null)[];
+    pressure_msl_mean?: (number | null)[];
     wind_speed_10m_max?: (number | null)[];
     weather_code?: (number | null)[];
   };
@@ -201,21 +129,27 @@ export async function fetchLakeDayWeather(
   dateISO: string,
   signal?: AbortSignal
 ): Promise<WeatherSnapshot | null> {
+  const prevISO = dateToISO(new Date(isoToDate(dateISO).getTime() - 86400000));
   const url =
     'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${lake.coordinates.latitude}&longitude=${lake.coordinates.longitude}` +
-    '&daily=temperature_2m_max,temperature_2m_min,surface_pressure_mean,wind_speed_10m_max,weather_code' +
-    `&start_date=${dateISO}&end_date=${dateISO}&timezone=auto`;
+    '&daily=temperature_2m_max,temperature_2m_min,pressure_msl_mean,wind_speed_10m_max,weather_code' +
+    `&start_date=${prevISO}&end_date=${dateISO}&timezone=auto`;
 
   const response = await fetch(url, { signal });
   if (!response.ok) return null;
   const data = (await response.json()) as GuideMeteoResponse;
   const daily = data.daily;
-  const maxTemp = daily?.temperature_2m_max?.[0];
-  const minTemp = daily?.temperature_2m_min?.[0];
-  const pressure = daily?.surface_pressure_mean?.[0];
-  const windSpeed = daily?.wind_speed_10m_max?.[0];
-  const weatherCode = daily?.weather_code?.[0];
+
+  // Selected day is the last entry; the one before it is the previous day.
+  const last = (daily?.time?.length ?? 0) - 1;
+  if (last < 0) return null;
+  const maxTemp = daily?.temperature_2m_max?.[last];
+  const minTemp = daily?.temperature_2m_min?.[last];
+  const pressure = daily?.pressure_msl_mean?.[last];
+  const windSpeed = daily?.wind_speed_10m_max?.[last];
+  const weatherCode = daily?.weather_code?.[last];
+  const prevPressure = daily?.pressure_msl_mean?.[last - 1];
   if (
     typeof maxTemp !== 'number' ||
     typeof minTemp !== 'number' ||
@@ -225,12 +159,18 @@ export async function fetchLakeDayWeather(
   ) {
     return null;
   }
+  const pressureTrend =
+    typeof prevPressure === 'number' ? Math.round(pressure - prevPressure) : 0;
+  const moon = getMoonPhase(isoToDate(dateISO));
   return {
     maxTemp: Math.round(maxTemp),
     minTemp: Math.round(minTemp),
     pressure: Math.round(pressure),
     windSpeed: Math.round(windSpeed),
     weatherCode,
+    pressureTrend,
+    moonPhaseIndex: moon.phaseIndex,
+    moonEmoji: moon.emoji,
   };
 }
 

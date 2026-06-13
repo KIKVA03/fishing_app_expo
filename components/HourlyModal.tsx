@@ -1,0 +1,269 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import React from 'react';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { HourForecast } from '../types/fishing';
+
+const SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.82);
+
+const HEADER_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
+
+interface HourlyModalProps {
+  visible: boolean;
+  lakeName: string;
+  dateLabel: string;
+  hours: HourForecast[] | null;
+  loading: boolean;
+  error: string | null;
+  onClose: () => void;
+  onRetry: () => void;
+}
+
+function isDaytime(hour: string): boolean {
+  const h = Number(hour.slice(0, 2));
+  return h >= 6 && h <= 20;
+}
+
+export default function HourlyModal({
+  visible,
+  lakeName,
+  dateLabel,
+  hours,
+  loading,
+  error,
+  onClose,
+  onRetry,
+}: HourlyModalProps) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.container}>
+        <Pressable style={styles.backdrop} onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
+          <LinearGradient
+            colors={HEADER_GRADIENT}
+            locations={[0, 0.35, 0.7, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.header}
+          >
+            <View style={styles.handle} />
+            <Pressable
+              style={styles.closeButton}
+              onPress={onClose}
+              hitSlop={8}
+              accessibilityLabel="დახურვა"
+            >
+              <Text style={styles.closeText}>✕</Text>
+            </Pressable>
+            <Text style={styles.title}>🕐 საათობრივი პროგნოზი</Text>
+            <Text style={styles.subtitle}>
+              {lakeName} · {dateLabel}
+            </Text>
+          </LinearGradient>
+
+          {loading ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator size="large" color="#2dd4bf" />
+              <Text style={styles.centerText}>იტვირთება...</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.centerBox}>
+              <Text style={styles.errorText}>⚠️ {error}</Text>
+              <Pressable style={styles.retryButton} onPress={onRetry}>
+                <Text style={styles.retryButtonText}>🔄 ხელახლა ცდა</Text>
+              </Pressable>
+            </View>
+          ) : hours ? (
+            <ScrollView
+              style={styles.list}
+              contentContainerStyle={styles.listContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {hours.map((hour) => (
+                <View
+                  key={hour.hour}
+                  style={[styles.row, !isDaytime(hour.hour) && styles.rowNight]}
+                >
+                  <Text style={styles.rowHour}>{hour.hour}</Text>
+                  <Text style={styles.rowEmoji}>{hour.weather.emoji}</Text>
+                  <View style={styles.rowLabelBox}>
+                    <Text style={styles.rowLabel} numberOfLines={1}>
+                      {hour.weather.label}
+                    </Text>
+                    <Text style={styles.rowSub}>
+                      💨 {Math.round(hour.windSpeed / 3.6)} მ/წ · 🔽 {hour.pressure} hPa
+                    </Text>
+                  </View>
+                  <View style={styles.rowRight}>
+                    <Text style={styles.rowTemp}>{hour.temp}°</Text>
+                    <Text style={styles.rowRain}>💧 {hour.precipProb}%</Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(2, 6, 23, 0.6)',
+  },
+  sheet: {
+    height: SHEET_HEIGHT,
+    backgroundColor: '#0f172a',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
+  },
+  header: {
+    paddingTop: 10,
+    paddingBottom: 16,
+    paddingHorizontal: 20,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
+    marginBottom: 12,
+  },
+  closeButton: {
+    position: 'absolute',
+    top: 14,
+    right: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+  subtitle: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  centerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  centerText: {
+    color: '#94a3b8',
+    fontSize: 14,
+    marginTop: 14,
+  },
+  errorText: {
+    color: '#fca5a5',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: 14,
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: '#0d9488',
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1e293b',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  rowNight: {
+    backgroundColor: '#172033',
+  },
+  rowHour: {
+    color: '#f8fafc',
+    fontSize: 14,
+    fontWeight: '800',
+    width: 48,
+  },
+  rowEmoji: {
+    fontSize: 22,
+    marginHorizontal: 8,
+  },
+  rowLabelBox: {
+    flex: 1,
+  },
+  rowLabel: {
+    color: '#e2e8f0',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  rowSub: {
+    color: '#94a3b8',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  rowRight: {
+    alignItems: 'flex-end',
+  },
+  rowTemp: {
+    color: '#f8fafc',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  rowRain: {
+    color: '#7dd3fc',
+    fontSize: 11,
+    marginTop: 2,
+  },
+});
