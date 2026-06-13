@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
@@ -77,6 +78,13 @@ export default function MapScreen() {
         onPress={() => setGuideOpen(true)}
         accessibilityLabel="სად ვითევზაო?"
       >
+        <LinearGradient
+          colors={['#022c22', '#064e3b', '#0f766e', '#115e59']}
+          locations={[0, 0.35, 0.7, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         <Image source={MAGNIFIER_ICON} style={styles.guideIcon} resizeMode="contain" />
         {SHOW_GUIDE_LABEL ? (
           <Text style={styles.guideLabel}>სად ვითევზაო?</Text>
@@ -117,13 +125,16 @@ const styles = StyleSheet.create({
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#064e3b',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    overflow: 'hidden',
     paddingHorizontal: 13,
     paddingVertical: 9,
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },
     elevation: 5,
   },
@@ -132,7 +143,7 @@ const styles = StyleSheet.create({
     height: 19,
   },
   guideLabel: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 13,
     fontWeight: '800',
     marginLeft: 7,

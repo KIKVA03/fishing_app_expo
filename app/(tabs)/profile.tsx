@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -38,6 +39,11 @@ import type { CatchPhoto } from '../../types/fishing';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const GRID_CELL = Math.floor((SCREEN_WIDTH - 32 - 16) / 3);
+
+const CARD_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
+const GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1] as const;
+const GRADIENT_START = { x: 0, y: 0 };
+const GRADIENT_END = { x: 1, y: 1 };
 
 interface LightboxContent {
   source: ImageSourcePropType;
@@ -149,7 +155,13 @@ export default function ProfileScreen() {
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.userCard}>
+      <LinearGradient
+        colors={CARD_GRADIENT}
+        locations={GRADIENT_LOCATIONS}
+        start={GRADIENT_START}
+        end={GRADIENT_END}
+        style={styles.userCard}
+      >
         <View style={styles.userRow}>
           <View style={styles.avatarCircle}>
             <Text style={styles.avatarEmoji}>{user.avatar}</Text>
@@ -172,21 +184,39 @@ export default function ProfileScreen() {
             ? `${nextTier.emoji} ${nextTier.name}-მდე დარჩა ${nextTier.min - score} ქულა`
             : '👑 მაქსიმალური რანკი მიღწეულია!'}
         </Text>
-      </View>
+      </LinearGradient>
 
       <View style={styles.statsRow}>
-        <View style={styles.statCard}>
+        <LinearGradient
+          colors={CARD_GRADIENT}
+          locations={GRADIENT_LOCATIONS}
+          start={GRADIENT_START}
+          end={GRADIENT_END}
+          style={styles.statCard}
+        >
           <Text style={styles.statValue}>🐟 {totalCatches}</Text>
           <Text style={styles.statLabel}>დაჭერა</Text>
-        </View>
-        <View style={styles.statCard}>
+        </LinearGradient>
+        <LinearGradient
+          colors={CARD_GRADIENT}
+          locations={GRADIENT_LOCATIONS}
+          start={GRADIENT_START}
+          end={GRADIENT_END}
+          style={styles.statCard}
+        >
           <Text style={styles.statValue}>⭐ {score}</Text>
           <Text style={styles.statLabel}>ქულა</Text>
-        </View>
-        <View style={styles.statCard}>
+        </LinearGradient>
+        <LinearGradient
+          colors={CARD_GRADIENT}
+          locations={GRADIENT_LOCATIONS}
+          start={GRADIENT_START}
+          end={GRADIENT_END}
+          style={styles.statCard}
+        >
           <Text style={styles.statValue}>📸 {photos.length}</Text>
           <Text style={styles.statLabel}>ფოტო</Text>
-        </View>
+        </LinearGradient>
       </View>
 
       <Text style={styles.sectionTitle}>📸 ჩემი დაჭერილი თევზები</Text>
@@ -296,9 +326,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   userCard: {
-    backgroundColor: '#ffffff',
     borderRadius: 16,
     padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.25)',
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   userRow: {
     flexDirection: 'row',
@@ -308,7 +344,9 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 999,
-    backgroundColor: '#e0f2fe',
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -320,12 +358,12 @@ const styles = StyleSheet.create({
     marginLeft: 14,
   },
   username: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 19,
     fontWeight: '800',
   },
   email: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 13,
     marginTop: 2,
   },
@@ -347,7 +385,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   nextTier: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 12,
     marginTop: 10,
   },
@@ -358,18 +396,24 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#ffffff',
     borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.20)',
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
   },
   statValue: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 17,
     fontWeight: '800',
   },
   statLabel: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 12,
     marginTop: 4,
   },

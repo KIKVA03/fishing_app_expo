@@ -23,7 +23,7 @@
         "name_en": "Zhinvali Reservoir",
         "type": "reservoir",
         "region": "Mtskheta-Mtianeti",
-        "coordinates": { "latitude": 42.1364, "longitude": 44.7833 },
+        "coordinates": { "latitude": 42.150915, "longitude": 44.768962 },
         "description": "ღრმა და მთიანი წყალსაცავი, გამოირჩევა სუფთა წყლით და ლამაზი ხედებით.",
         "fish_species": [
             { "name_ka": "კალმახი", "preferred_depth_meters": 4.0 },
@@ -51,7 +51,7 @@
         "name_en": "Shaori Reservoir",
         "type": "reservoir",
         "region": "Racha-Lechkhumi",
-        "coordinates": { "latitude": 42.4042, "longitude": 43.0114 },
+        "coordinates": { "latitude": 42.420249, "longitude": 43.074028 },
         "description": "ულამაზესი წყალსაცავი რაჭაში, გამოირჩევა ცივი წყლითა და უნიკალური ბუნებით.",
         "fish_species": [
             { "name_ka": "ქორჭილა", "preferred_depth_meters": 2.0 },
@@ -68,7 +68,7 @@
         "name_en": "Sioni Reservoir",
         "type": "reservoir",
         "region": "Mtskheta-Mtianeti",
-        "coordinates": { "latitude": 41.9917, "longitude": 44.9931 },
+        "coordinates": { "latitude": 42.007385, "longitude": 44.996899 },
         "description": "სიონის წყალსაცავი, საუკეთესო ადგილი როგორც დასასვენებლად, ისე სათევზაოდ.",
         "fish_species": [
             { "name_ka": "კარასი", "preferred_depth_meters": 2.0 },
@@ -141,13 +141,28 @@
         ]
     },
     {
+        "id": 20,
+        "name_ka": "წალკის წყალსაცავი",
+        "name_en": "Walka Reservoir",
+        "type": "reservoir",
+        "region": "Kvemo Kartli",
+        "coordinates": { "latitude": 41.622461, "longitude": 44.062347 },
+        "description": "საქართველოსა და აზერბაიჯანის საზღვარზე მდებარე ტბა, ცნობილია დიდი კარასებით.",
+        "fish_species": [
+            { "name_ka": "კარასი", "preferred_depth_meters": 1.2 },
+            { "name_ka": "კობრი", "preferred_depth_meters": 2.5 },
+            { "name_ka": "ქორჭილა", "preferred_depth_meters": 2.0 },
+            { "name_ka": "ქარიყლაპია", "preferred_depth_meters": 2.0 }
+        ]
+    },
+    {
         "id": 10,
         "name_ka": "ალგეთის წყალსაცავი",
         "name_en": "Algeti Reservoir",
         "type": "reservoir",
         "region": "Kvemo Kartli",
-        "coordinates": { "latitude": 41.6425, "longitude": 44.4967 },
-        "description": "მდებარეობს თეთრიწყაროს მუნიციპალიტეტში, ალგეთის ხეობაში. პოპულარულია სპინინგით სათევზაოდ.",
+        "coordinates": { "latitude": 41.588512, "longitude": 44.522906 },
+        "description": "მდებარეობს წალკის მუნიციპალიტეტში, ზღვის დონიდან 1506 მ სიმაღლეზე, მდინარე ხრამის ხეობაში.",
         "fish_species": [
             { "name_ka": "ქორჭილა", "preferred_depth_meters": 2.0 },
             { "name_ka": "ქარიყლაპია", "preferred_depth_meters": 2.0 },
@@ -206,7 +221,7 @@
         "name_en": "Ertso Lake",
         "type": "lake",
         "region": "Shida Kartli",
-        "coordinates": { "latitude": 42.4578, "longitude": 43.7431 },
+        "coordinates": { "latitude": 42.470482, "longitude": 43.752517 },
         "description": "უნიკალური კარსტული ტბა კუდაროს ხეობაში, რომელიც პერიოდულად იცლება და ივსება.",
         "fish_species": [{ "name_ka": "კარასი", "preferred_depth_meters": 1.5 }]
     },

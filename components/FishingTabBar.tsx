@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect } from "react";
 import { Dimensions, Image, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
@@ -12,7 +13,7 @@ import Animated, {
     withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, Stop } from "react-native-svg";
 
 export const TAB_BAR_HEIGHT = 64;
 
@@ -203,10 +204,30 @@ export default function FishingTabBar({ state, navigation }: BottomTabBarProps) 
             pointerEvents="box-none"
         >
             <Svg width={SCREEN_WIDTH} height={barHeight} style={styles.barSvg}>
-                <AnimatedPath animatedProps={barProps} fill="#ffffff" />
+                <Defs>
+                    <SvgLinearGradient id="tabBarGradient" x1="0" y1="0" x2="1" y2="1">
+                        <Stop offset="0" stopColor="#022c22" />
+                        <Stop offset="0.35" stopColor="#064e3b" />
+                        <Stop offset="0.7" stopColor="#0f766e" />
+                        <Stop offset="1" stopColor="#115e59" />
+                    </SvgLinearGradient>
+                </Defs>
+                <AnimatedPath
+                    animatedProps={barProps}
+                    fill="url(#tabBarGradient)"
+                    stroke="rgba(45, 212, 191, 0.35)"
+                    strokeWidth={1.2}
+                />
             </Svg>
 
             <Animated.View style={[styles.circle, circleStyle]} pointerEvents="none">
+                <LinearGradient
+                    colors={["#022c22", "#064e3b", "#0f766e", "#115e59"]}
+                    locations={[0, 0.35, 0.7, 1]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                />
                 {state.routes.map((route, index) => {
                     const config = TAB_CONFIG[route.name];
                     if (!config) return null;
@@ -260,9 +281,9 @@ const styles = StyleSheet.create({
         position: "absolute",
         left: 0,
         bottom: 0,
-        shadowColor: "#0f172a",
-        shadowOpacity: 0.14,
-        shadowRadius: 12,
+        shadowColor: "#14b8a6",
+        shadowOpacity: 0.3,
+        shadowRadius: 14,
         shadowOffset: { width: 0, height: -4 },
     },
     circle: {
@@ -272,14 +293,15 @@ const styles = StyleSheet.create({
         width: FAB_SIZE,
         height: FAB_SIZE,
         borderRadius: 999,
-        backgroundColor: "#ffffff",
+        backgroundColor: "#064e3b",
         borderWidth: 1,
-        borderColor: "#e2e8f0",
+        borderColor: "rgba(45, 212, 191, 0.4)",
+        overflow: "hidden",
         alignItems: "center",
         justifyContent: "center",
-        shadowColor: "#0f172a",
-        shadowOpacity: 0.2,
-        shadowRadius: 10,
+        shadowColor: "#14b8a6",
+        shadowOpacity: 0.45,
+        shadowRadius: 12,
         shadowOffset: { width: 0, height: 5 },
         elevation: 8,
     },
@@ -313,7 +335,7 @@ const styles = StyleSheet.create({
     tabLabel: {
         position: "absolute",
         bottom: 6,
-        color: "#0ea5e9",
+        color: "#5eead4",
         fontSize: 12,
         fontWeight: "800",
     },

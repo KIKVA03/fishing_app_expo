@@ -36,6 +36,11 @@ const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.7);
 const GALLERY_CELL = Math.floor((SCREEN_WIDTH - 32 - 16) / 3);
 const GEOFENCE_RADIUS_KM = 1;
 
+const CARD_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
+const GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1] as const;
+const GRADIENT_START = { x: 0, y: 0 };
+const GRADIENT_END = { x: 1, y: 1 };
+
 interface LightboxContent {
   source: ImageSourcePropType;
   title?: string;
@@ -209,9 +214,10 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
         style={[styles.sheet, { bottom: TAB_BAR_HEIGHT + insets.bottom }, sheetStyle]}
       >
         <LinearGradient
-          colors={['#0ea5e9', '#1e40af']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          colors={CARD_GRADIENT}
+          locations={GRADIENT_LOCATIONS}
+          start={GRADIENT_START}
+          end={GRADIENT_END}
           style={styles.header}
         >
           <View style={styles.handle} />
@@ -296,6 +302,13 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                       })
                     }
                   >
+                    <LinearGradient
+                      colors={CARD_GRADIENT}
+                      locations={GRADIENT_LOCATIONS}
+                      start={GRADIENT_START}
+                      end={GRADIENT_END}
+                      style={StyleSheet.absoluteFill}
+                    />
                     {image ? (
                       <Image source={image} style={styles.speciesImage} />
                     ) : (
@@ -391,7 +404,14 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                 </View>
               ) : forecast ? (
                 forecast.map((day) => (
-                  <View key={day.dateShort} style={styles.dayCard}>
+                  <LinearGradient
+                    key={day.dateShort}
+                    colors={CARD_GRADIENT}
+                    locations={GRADIENT_LOCATIONS}
+                    start={GRADIENT_START}
+                    end={GRADIENT_END}
+                    style={styles.dayCard}
+                  >
                     <View style={styles.dayHeader}>
                       <Text style={styles.dayDate}>{day.dateFull}</Text>
                       <View
@@ -434,7 +454,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                     >
                       {day.fishingScore.emoji} თევზაობა: {day.fishingScore.label}
                     </Text>
-                  </View>
+                  </LinearGradient>
                 ))
               ) : null}
             </>
@@ -464,7 +484,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: SHEET_HEIGHT,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0f172a',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',
@@ -528,7 +548,7 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#1e293b',
     margin: 16,
     marginBottom: 8,
     borderRadius: 999,
@@ -542,15 +562,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabActive: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0f766e',
   },
   tabText: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 13,
     fontWeight: '700',
   },
   tabTextActive: {
-    color: '#1e293b',
+    color: '#ffffff',
   },
   content: {
     flex: 1,
@@ -560,7 +580,7 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   description: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 12,
@@ -568,10 +588,17 @@ const styles = StyleSheet.create({
   speciesCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.20)',
+    overflow: 'hidden',
     padding: 12,
     marginBottom: 10,
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   speciesImage: {
     width: 56,
@@ -579,7 +606,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   speciesImageFallback: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: 'rgba(45, 212, 191, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -591,7 +618,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   speciesName: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -601,13 +628,13 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   depthChip: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: 'rgba(45, 212, 191, 0.14)',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   depthChipText: {
-    color: '#0369a1',
+    color: '#5eead4',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -622,7 +649,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   galleryTitle: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 15,
     fontWeight: '800',
     flexShrink: 1,
@@ -644,15 +671,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   warningCard: {
-    backgroundColor: '#fef2f2',
-    borderColor: '#fecaca',
+    backgroundColor: 'rgba(127, 29, 29, 0.30)',
+    borderColor: 'rgba(248, 113, 113, 0.40)',
     borderWidth: 1,
     borderRadius: 16,
     padding: 14,
     marginBottom: 12,
   },
   warningText: {
-    color: '#b91c1c',
+    color: '#fca5a5',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -660,7 +687,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     height: 44,
     borderRadius: 999,
-    backgroundColor: '#0ea5e9',
+    backgroundColor: '#0d9488',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -670,7 +697,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   emptyCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.16)',
     borderRadius: 16,
     padding: 20,
     alignItems: 'center',
@@ -690,7 +719,7 @@ const styles = StyleSheet.create({
     height: GALLERY_CELL,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#1e293b',
   },
   galleryImage: {
     width: '100%',
@@ -715,7 +744,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
   },
   loaderBox: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#1e293b',
     borderRadius: 16,
     paddingVertical: 32,
     alignItems: 'center',
@@ -730,10 +759,16 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   dayCard: {
-    backgroundColor: '#ffffff',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.20)',
     padding: 14,
     marginBottom: 10,
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   dayHeader: {
     flexDirection: 'row',
@@ -742,7 +777,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   dayDate: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 14,
     fontWeight: '800',
     flexShrink: 1,
@@ -770,12 +805,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dayWeatherLabel: {
-    color: '#1e293b',
+    color: '#e2e8f0',
     fontSize: 14,
     fontWeight: '600',
   },
   dayTemps: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 13,
     marginTop: 2,
   },
@@ -786,13 +821,15 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   dayChip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(2, 44, 34, 0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.16)',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   dayChipText: {
-    color: '#475569',
+    color: '#cbd5e1',
     fontSize: 11,
     fontWeight: '600',
   },

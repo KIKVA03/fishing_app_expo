@@ -47,6 +47,11 @@ const SCREEN_HEIGHT = Dimensions.get('window').height;
 const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.9);
 const SKELETON_COUNT = 6;
 
+const CARD_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
+const GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1] as const;
+const GRADIENT_START = { x: 0, y: 0 };
+const GRADIENT_END = { x: 1, y: 1 };
+
 interface OriginState extends GeoPoint {
   isDefault: boolean;
 }
@@ -89,7 +94,7 @@ function SkeletonCard() {
   const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
 
   return (
-    <Animated.View style={[styles.card, pulseStyle]}>
+    <Animated.View style={[styles.card, styles.skeletonCard, pulseStyle]}>
       <View style={styles.cardTopRow}>
         <View style={[styles.scoreBox, styles.skeletonBlock]} />
         <View style={styles.cardMain}>
@@ -123,6 +128,13 @@ function RecommendationCard({
 
   return (
     <Pressable style={styles.card} onPress={onPress}>
+      <LinearGradient
+        colors={CARD_GRADIENT}
+        locations={GRADIENT_LOCATIONS}
+        start={GRADIENT_START}
+        end={GRADIENT_END}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.cardTopRow}>
         <View
           style={[
@@ -353,9 +365,10 @@ export default function FishingGuidePanel({
 
         <Animated.View style={[styles.sheet, sheetStyle]}>
           <LinearGradient
-            colors={['#1d4ed8', '#0284c7', '#06b6d4']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+            colors={CARD_GRADIENT}
+            locations={GRADIENT_LOCATIONS}
+            start={GRADIENT_START}
+            end={GRADIENT_END}
             style={styles.header}
           >
             <View style={styles.handle} />
@@ -405,7 +418,7 @@ export default function FishingGuidePanel({
           >
             {!origin ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color="#0ea5e9" />
+                <ActivityIndicator size="large" color="#2dd4bf" />
                 <Text style={styles.centerText}>მდებარეობა განისაზღვრება...</Text>
               </View>
             ) : loading ? (
@@ -468,8 +481,8 @@ export default function FishingGuidePanel({
                 minimumDate={minDate}
                 maximumDate={maxDate}
                 onChange={handleDateChange}
-                themeVariant="light"
-                accentColor="#0ea5e9"
+                themeVariant="dark"
+                accentColor="#2dd4bf"
                 locale="ka-GE"
               />
               <Pressable style={styles.pickerDone} onPress={() => setShowPicker(false)}>
@@ -494,7 +507,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     height: SHEET_HEIGHT,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0f172a',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: 'hidden',
@@ -574,12 +587,14 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     width: '100%',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.22)',
     borderRadius: 24,
     padding: 16,
   },
   pickerTitle: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
@@ -588,7 +603,7 @@ const styles = StyleSheet.create({
   pickerDone: {
     height: 48,
     borderRadius: 999,
-    backgroundColor: '#0ea5e9',
+    backgroundColor: '#0d9488',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 8,
@@ -611,18 +626,18 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0f172a',
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: '#1e293b',
   },
   resultsTitle: {
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 13,
     fontWeight: '800',
     flexShrink: 1,
   },
   resultsCount: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -638,19 +653,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   centerText: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 14,
     marginTop: 14,
   },
   errorCard: {
-    backgroundColor: '#fef2f2',
-    borderColor: '#fecaca',
+    backgroundColor: 'rgba(127, 29, 29, 0.30)',
+    borderColor: 'rgba(248, 113, 113, 0.40)',
     borderWidth: 1,
     borderRadius: 16,
     padding: 16,
   },
   errorText: {
-    color: '#b91c1c',
+    color: '#fca5a5',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -658,7 +673,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     height: 44,
     borderRadius: 999,
-    backgroundColor: '#0ea5e9',
+    backgroundColor: '#0d9488',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -668,15 +683,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   card: {
-    backgroundColor: '#ffffff',
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.20)',
+    overflow: 'hidden',
     padding: 12,
     marginBottom: 10,
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  skeletonCard: {
+    backgroundColor: '#1e293b',
   },
   cardTopRow: {
     flexDirection: 'row',
@@ -709,11 +729,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rank: {
-    color: '#0ea5e9',
+    color: '#2dd4bf',
   },
   lakeName: {
     flex: 1,
-    color: '#1e293b',
+    color: '#f8fafc',
     fontSize: 15,
     fontWeight: '800',
   },
@@ -724,18 +744,20 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   lakeMeta: {
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 12,
     marginTop: 2,
   },
   distance: {
-    color: '#0369a1',
+    color: '#5eead4',
     fontSize: 12,
     fontWeight: '700',
     marginTop: 3,
   },
   scorePanel: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: 'rgba(2, 6, 23, 0.40)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.14)',
     borderRadius: 12,
     padding: 10,
     marginTop: 10,
@@ -756,7 +778,7 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 12,
     borderRadius: 999,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: 'rgba(2, 6, 23, 0.55)',
     marginTop: 8,
     overflow: 'hidden',
   },
@@ -785,28 +807,28 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   pillWeather: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(148, 163, 184, 0.16)',
   },
   pillTemp: {
-    backgroundColor: '#fff7ed',
+    backgroundColor: 'rgba(249, 115, 22, 0.16)',
   },
   pillWind: {
-    backgroundColor: '#f0f9ff',
+    backgroundColor: 'rgba(14, 165, 233, 0.16)',
   },
   pillPressure: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: 'rgba(2, 44, 34, 0.55)',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(45, 212, 191, 0.18)',
   },
   pillText: {
-    color: '#475569',
+    color: '#cbd5e1',
     fontSize: 11,
     fontWeight: '600',
   },
   footer: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0f172a',
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    borderTopColor: '#1e293b',
     paddingHorizontal: 20,
     paddingVertical: 10,
   },
@@ -817,23 +839,23 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   skeletonBlock: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#334155',
   },
   skeletonLine: {
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#334155',
     marginBottom: 8,
   },
   skeletonBar: {
     height: 12,
     borderRadius: 999,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#334155',
     marginTop: 10,
   },
   skeletonPill: {
     height: 24,
     borderRadius: 999,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#334155',
   },
 });
