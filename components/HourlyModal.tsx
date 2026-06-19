@@ -1,17 +1,25 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
 import type { HourForecast } from '../types/fishing';
+import { TAB_BAR_HEIGHT } from './FishingTabBar';
 
 const SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.82);
 
@@ -44,29 +52,72 @@ export default function HourlyModal({
   onRetry,
 }: HourlyModalProps) {
   const insets = useSafeAreaInsets();
+  const translateY = useSharedValue(SHEET_HEIGHT);
+  const backdropOpacity = useSharedValue(0);
+
+  // Slide/fade in whenever the modal becomes visible.
+  useEffect(() => {
+    if (visible) {
+      translateY.value = SHEET_HEIGHT;
+      backdropOpacity.value = 0;
+      translateY.value = withTiming(0, {
+        duration: 320,
+        easing: Easing.out(Easing.cubic),
+      });
+      backdropOpacity.value = withTiming(1, { duration: 260 });
+    }
+  }, [visible, translateY, backdropOpacity]);
+
+  const animateOut = (callback: () => void) => {
+    backdropOpacity.value = withTiming(0, { duration: 220 });
+    translateY.value = withTiming(
+      SHEET_HEIGHT,
+      { duration: 260, easing: Easing.in(Easing.cubic) },
+      (finished) => {
+        if (finished) {
+          runOnJS(callback)();
+        }
+      }
+    );
+  };
+
+  const handleClose = () => animateOut(onClose);
+  const dragHandlers = useSwipeDownToClose(translateY, handleClose);
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  if (!visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={onClose}
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.container,
+        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT },
+      ]}
+      pointerEvents="box-none"
     >
-      <View style={styles.container}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
-          <LinearGradient
-            colors={HEADER_GRADIENT}
-            locations={[0, 0.35, 0.7, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.header}
-          >
-            <View style={styles.handle} />
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
+        <Animated.View style={[styles.sheet, { paddingBottom: 12 }, sheetStyle]}>
+          <View {...dragHandlers}>
+            <LinearGradient
+              colors={HEADER_GRADIENT}
+              locations={[0, 0.35, 0.7, 1]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.header}
+            >
+              <View style={styles.handle} />
             <Pressable
               style={styles.closeButton}
-              onPress={onClose}
+              onPress={handleClose}
               hitSlop={8}
               accessibilityLabel="დახურვა"
             >
@@ -76,7 +127,8 @@ export default function HourlyModal({
             <Text style={styles.subtitle}>
               {lakeName} · {dateLabel}
             </Text>
-          </LinearGradient>
+            </LinearGradient>
+          </View>
 
           {loading ? (
             <View style={styles.centerBox}>
@@ -119,9 +171,8 @@ export default function HourlyModal({
               ))}
             </ScrollView>
           ) : null}
-        </View>
-      </View>
-    </Modal>
+        </Animated.View>
+    </View>
   );
 }
 
@@ -145,6 +196,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 16,
     paddingHorizontal: 20,
+  },
+  grabber: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   handle: {
     alignSelf: 'center',

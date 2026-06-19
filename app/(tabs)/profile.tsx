@@ -23,6 +23,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import Lightbox from '../../components/Lightbox';
+import PhotoGridSkeleton from '../../components/PhotoGridSkeleton';
 import { useAuth } from '../../context/AuthContext';
 import {
   deletePhoto,
@@ -73,16 +74,23 @@ function BouncingFish() {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { user, isLoading, openAuthModal, logout, updateUser } = useAuth();
+  const { user, isLoading, openAuthModal, logout, refreshUser } = useAuth();
   const [photos, setPhotos] = useState<CatchPhoto[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(true);
   const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
 
   const reloadPhotos = useCallback(async () => {
     if (!user) {
       setPhotos([]);
+      setPhotosLoading(false);
       return;
     }
-    setPhotos(await loadAllUserPhotos(user.username));
+    setPhotosLoading(true);
+    try {
+      setPhotos(await loadAllUserPhotos(user.username));
+    } finally {
+      setPhotosLoading(false);
+    }
   }, [user]);
 
   useFocusEffect(
@@ -132,10 +140,9 @@ export default function ProfileScreen() {
         style: 'destructive',
         onPress: () => {
           void (async () => {
-            await deletePhoto(photo.lakeId, photo.id);
-            await updateUser({
-              total_catches: Math.max(0, user.total_catches - 1),
-            });
+            await deletePhoto(photo.id);
+            // total_catches is decremented server-side; refresh to reflect it.
+            await refreshUser();
             await reloadPhotos();
           })();
         },
@@ -221,7 +228,9 @@ export default function ProfileScreen() {
 
       <Text style={styles.sectionTitle}>📸 ჩემი დაჭერილი თევზები</Text>
 
-      {photos.length === 0 ? (
+      {photosLoading ? (
+        <PhotoGridSkeleton cellSize={GRID_CELL} />
+      ) : photos.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyText}>
             ჯერ არ გაქვს დაჭერილი თევზი 🎣{'\n'}გადადი რუკაზე და დაამატე პირველი ფოტო!
@@ -248,13 +257,21 @@ export default function ProfileScreen() {
                   {photo.lakeName}
                 </Text>
               </View>
+              <Pressable
+                style={styles.deleteButton}
+                onPress={() => handleDelete(photo)}
+                hitSlop={8}
+                accessibilityLabel="ფოტოს წაშლა"
+              >
+                <Text style={styles.deleteButtonText}>✕</Text>
+              </Pressable>
             </Pressable>
           ))}
         </View>
       )}
 
       {photos.length > 0 ? (
-        <Text style={styles.hint}>💡 წასაშლელად ხანგრძლივად დააჭირე ფოტოს</Text>
+        <Text style={styles.hint}>💡 ფოტოს წასაშლელად დააჭირე ✕ ღილაკს</Text>
       ) : null}
 
       <Pressable style={styles.logoutButton} onPress={() => void logout()}>
@@ -465,6 +482,23 @@ const styles = StyleSheet.create({
     color: '#f8fafc',
     fontSize: 10,
     fontWeight: '700',
+  },
+  deleteButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 999,
+    backgroundColor: 'rgba(220, 38, 38, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+    lineHeight: 16,
   },
   hint: {
     color: '#64748b',

@@ -1,63 +1,39 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatchPhoto } from '../types/fishing';
+import {
+  apiCreateCatch,
+  apiDeleteCatch,
+  apiGetLakeCatches,
+  apiGetMyCatches,
+} from './api';
 
-const KEY_PREFIX = 'lake_catches_';
-
-const keyForLake = (lakeId: number): string => `${KEY_PREFIX}${lakeId}`;
-
-function parsePhotos(raw: string | null): CatchPhoto[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as CatchPhoto[]) : [];
-  } catch {
-    return [];
-  }
-}
+// Catch photos now live on the backend. These helpers wrap the API so the
+// screens keep using the same names. The backend already sorts newest-first.
 
 export async function loadLakePhotos(lakeId: number): Promise<CatchPhoto[]> {
   try {
-    const raw = await AsyncStorage.getItem(keyForLake(lakeId));
-    return parsePhotos(raw).sort((a, b) => b.timestamp - a.timestamp);
+    return await apiGetLakeCatches(lakeId);
   } catch {
     return [];
   }
 }
 
-export async function saveLakePhotos(lakeId: number, photos: CatchPhoto[]): Promise<void> {
-  await AsyncStorage.setItem(keyForLake(lakeId), JSON.stringify(photos));
+// Adds a catch for the signed-in user by uploading the picked/compressed image.
+// Returns the freshly created CatchPhoto from the server.
+export async function addLakePhoto(lakeId: number, imageUri: string): Promise<CatchPhoto> {
+  return apiCreateCatch(lakeId, imageUri);
 }
 
-export async function addLakePhoto(photo: CatchPhoto): Promise<CatchPhoto[]> {
-  const existing = await loadLakePhotos(photo.lakeId);
-  const updated = [photo, ...existing];
-  await saveLakePhotos(photo.lakeId, updated);
-  return updated;
-}
-
-export async function loadAllUserPhotos(username: string): Promise<CatchPhoto[]> {
+// `username` is unused now — the backend derives the user from the auth token.
+export async function loadAllUserPhotos(_username?: string): Promise<CatchPhoto[]> {
   try {
-    const keys = await AsyncStorage.getAllKeys();
-    const lakeKeys = keys.filter((key) => key.startsWith(KEY_PREFIX));
-    if (lakeKeys.length === 0) return [];
-    const entries = await AsyncStorage.multiGet(lakeKeys);
-    const all: CatchPhoto[] = [];
-    for (const [, raw] of entries) {
-      all.push(...parsePhotos(raw));
-    }
-    return all
-      .filter((photo) => photo.username === username)
-      .sort((a, b) => b.timestamp - a.timestamp);
+    return await apiGetMyCatches();
   } catch {
     return [];
   }
 }
 
-export async function deletePhoto(lakeId: number, photoId: string): Promise<CatchPhoto[]> {
-  const existing = await loadLakePhotos(lakeId);
-  const updated = existing.filter((photo) => photo.id !== photoId);
-  await saveLakePhotos(lakeId, updated);
-  return updated;
+export async function deletePhoto(photoId: string): Promise<void> {
+  await apiDeleteCatch(photoId);
 }
 
 export function formatTimeAgo(timestamp: number): string {

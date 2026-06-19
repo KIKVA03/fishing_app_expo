@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,6 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useAuth } from '../context/AuthContext';
+import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
 
 type AuthMode = 'login' | 'register';
 
@@ -77,6 +77,8 @@ export default function AuthModal() {
     );
   };
 
+  const dragHandlers = useSwipeDownToClose(translateY, handleClose);
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setError(null);
@@ -109,25 +111,26 @@ export default function AuthModal() {
       ? 'შესვლა'
       : 'რეგისტრაცია';
 
+  if (!isAuthModalVisible) return null;
+
   return (
-    <Modal
-      visible={isAuthModalVisible}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={handleClose}
-    >
-      <View style={styles.container}>
-        <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
-        </Animated.View>
+    <View style={[StyleSheet.absoluteFill, styles.container]}>
+      <Animated.View style={[styles.backdrop, backdropStyle]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+      </Animated.View>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.avoider}
           pointerEvents="box-none"
         >
           <Animated.View style={[styles.sheet, sheetStyle]}>
-            <View style={styles.handle} />
+            <View {...dragHandlers}>
+              <View style={styles.handle} />
+              <Text style={styles.title}>🎣 ფიშმეპ საქართველო</Text>
+              <Text style={styles.subtitle}>
+                შეინახე დაჭერილი თევზები და მოაგროვე ქულები
+              </Text>
+            </View>
             <Pressable
               style={styles.closeButton}
               onPress={handleClose}
@@ -136,11 +139,6 @@ export default function AuthModal() {
             >
               <Text style={styles.closeText}>✕</Text>
             </Pressable>
-
-            <Text style={styles.title}>🎣 ფიშმეპ საქართველო</Text>
-            <Text style={styles.subtitle}>
-              შეინახე დაჭერილი თევზები და მოაგროვე ქულები
-            </Text>
 
             <View style={styles.tabsRow}>
               <Pressable
@@ -228,8 +226,7 @@ export default function AuthModal() {
             </Pressable>
           </Animated.View>
         </KeyboardAvoidingView>
-      </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -252,6 +249,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 32,
+  },
+  grabber: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   handle: {
     alignSelf: 'center',

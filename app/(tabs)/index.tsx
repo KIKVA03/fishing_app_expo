@@ -8,6 +8,7 @@ import FishingGuidePanel from '../../components/FishingGuidePanel';
 import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import LakeSheet from '../../components/LakeSheet';
 import lakesJson from '../../data/lakesData.json';
+import { apiGetLakes } from '../../lib/api';
 import type { Lake } from '../../types/fishing';
 
 const MARKER_ICON = require('../../assets/fishing-area.png');
@@ -18,7 +19,9 @@ interface Coords {
   longitude: number;
 }
 
-const LAKES = lakesJson as unknown as Lake[];
+// Bundled lakes act as an instant/offline fallback; the live list is fetched
+// from the backend on mount and replaces this once it arrives.
+const FALLBACK_LAKES = lakesJson as unknown as Lake[];
 
 const SHOW_GUIDE_LABEL = Dimensions.get('window').width >= 360;
 
@@ -77,6 +80,7 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
   const flyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lakes, setLakes] = useState<Lake[]>(FALLBACK_LAKES);
   const [selectedLake, setSelectedLake] = useState<Lake | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [userLocation, setUserLocation] = useState<Coords | null>(null);
@@ -87,6 +91,21 @@ export default function MapScreen() {
     },
     []
   );
+
+  // Load the live lake list from the backend (falls back to bundled data on error).
+  useEffect(() => {
+    let cancelled = false;
+    apiGetLakes()
+      .then((fetched) => {
+        if (!cancelled && fetched.length > 0) setLakes(fetched);
+      })
+      .catch(() => {
+        // Keep the bundled fallback lakes.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Resolve the device location once for the "you are here" pin (no pin if denied).
   useEffect(() => {
@@ -144,7 +163,7 @@ export default function MapScreen() {
           left: 0,
         }}
       >
-        {LAKES.map((lake) => (
+        {lakes.map((lake) => (
           <LakeMarker
             key={lake.id}
             lake={lake}
@@ -184,7 +203,7 @@ export default function MapScreen() {
 
       {guideOpen ? (
         <FishingGuidePanel
-          lakes={LAKES}
+          lakes={lakes}
           onClose={() => setGuideOpen(false)}
           onSelectLake={handleGuideSelect}
         />

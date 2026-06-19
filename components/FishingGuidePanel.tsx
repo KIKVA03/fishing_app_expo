@@ -8,7 +8,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -25,7 +24,10 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type GeoPoint } from '../hooks/useGeofencing';
+import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
+import { TAB_BAR_HEIGHT } from './FishingTabBar';
 import {
   DEFAULT_LOCATION,
   LOCATION_TIMEOUT_MS,
@@ -44,7 +46,7 @@ import { regionLabel, typeLabel } from '../lib/labels';
 import type { Lake, RecommendationItem } from '../types/fishing';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
-const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.9);
+const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.8);
 const SKELETON_COUNT = 6;
 
 const CARD_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
@@ -237,6 +239,7 @@ export default function FishingGuidePanel({
   onClose,
   onSelectLake,
 }: FishingGuidePanelProps) {
+  const insets = useSafeAreaInsets();
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [showPicker, setShowPicker] = useState(false);
   const minDate = useMemo(() => isoToDate(todayISO()), []);
@@ -341,6 +344,7 @@ export default function FishingGuidePanel({
 
   const handleClose = () => animateOut(onClose);
   const handleSelect = (lake: Lake) => animateOut(() => onSelectLake(lake));
+  const dragHandlers = useSwipeDownToClose(translateY, handleClose);
 
   const handleDateChange = (event: DateTimePickerEvent, date?: Date) => {
     setShowPicker(false);
@@ -366,14 +370,14 @@ export default function FishingGuidePanel({
         })();
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={handleClose}
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        styles.container,
+        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT },
+      ]}
+      pointerEvents="box-none"
     >
-      <View style={styles.container}>
         <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
           <BlurView intensity={22} tint="dark" style={StyleSheet.absoluteFill} />
           <View style={styles.backdropDim} />
@@ -381,14 +385,15 @@ export default function FishingGuidePanel({
         </Animated.View>
 
         <Animated.View style={[styles.sheet, sheetStyle]}>
-          <LinearGradient
-            colors={CARD_GRADIENT}
-            locations={GRADIENT_LOCATIONS}
-            start={GRADIENT_START}
-            end={GRADIENT_END}
-            style={styles.header}
-          >
-            <View style={styles.handle} />
+          <View {...dragHandlers}>
+            <LinearGradient
+              colors={CARD_GRADIENT}
+              locations={GRADIENT_LOCATIONS}
+              start={GRADIENT_START}
+              end={GRADIENT_END}
+              style={styles.header}
+            >
+              <View style={styles.handle} />
             <Pressable
               style={styles.closeButton}
               onPress={handleClose}
@@ -415,7 +420,8 @@ export default function FishingGuidePanel({
             </Pressable>
 
             <Text style={styles.locationLabel}>{locationLabel}</Text>
-          </LinearGradient>
+            </LinearGradient>
+          </View>
 
           {items && !loading && !error ? (
             <View style={styles.resultsHeader}>
@@ -508,8 +514,7 @@ export default function FishingGuidePanel({
             </View>
           </View>
         ) : null}
-      </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -533,6 +538,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 14,
     paddingHorizontal: 20,
+  },
+  grabber: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   handle: {
     alignSelf: 'center',

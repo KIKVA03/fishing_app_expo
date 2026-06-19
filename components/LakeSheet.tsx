@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   Image,
   ImageSourcePropType,
@@ -23,7 +24,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useGeofencing } from '../hooks/useGeofencing';
 import { useImagePicker } from '../hooks/useImagePicker';
+import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
 import { addLakePhoto, formatTimeAgo, loadLakePhotos } from '../lib/catchStorage';
+import { ApiError } from '../lib/api';
 import { getFishImage } from '../lib/fishImages';
 import { TYPE_EMOJI, regionLabel, typeLabel } from '../lib/labels';
 import { getHourlyForecast, getThreeDayForecast } from '../lib/weather';
@@ -31,11 +34,14 @@ import type { CatchPhoto, DayForecast, HourForecast, Lake } from '../types/fishi
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
 import HourlyModal from './HourlyModal';
 import Lightbox from './Lightbox';
+import PhotoGridSkeleton from './PhotoGridSkeleton';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 const SHEET_HEIGHT = Math.round(SCREEN_HEIGHT * 0.7);
 const GALLERY_CELL = Math.floor((SCREEN_WIDTH - 32 - 16) / 3);
 const GEOFENCE_RADIUS_KM = 1;
+// TESTING: set back to `true` to require being near the lake to add a photo.
+const GEOFENCE_ENABLED = false;
 
 const CARD_GRADIENT = ['#022c22', '#064e3b', '#0f766e', '#115e59'] as const;
 const GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1] as const;
@@ -48,7 +54,7 @@ interface LightboxContent {
   subtitle?: string;
 }
 
-type SheetTab = 'fish' | 'weather';
+type SheetTab = 'fish' | 'photos' | 'weather';
 
 interface LakeSheetProps {
   lake: Lake;
@@ -82,16 +88,20 @@ function BouncingFish({ label }: { label?: string }) {
 
 export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
   const insets = useSafeAreaInsets();
-  const { user, openAuthModal, updateUser } = useAuth();
+  const { user, openAuthModal, refreshUser } = useAuth();
   const { checking, verifyProximity } = useGeofencing(GEOFENCE_RADIUS_KM);
   const { picking, pickAndCompressImage } = useImagePicker();
 
   const [activeTab, setActiveTab] = useState<SheetTab>('fish');
   const [photos, setPhotos] = useState<CatchPhoto[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(true);
   const [forecast, setForecast] = useState<DayForecast[] | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lightbox, setLightbox] = useState<LightboxContent | null>(null);
   const [hourlyDay, setHourlyDay] = useState<DayForecast | null>(null);
   const [hourlyData, setHourlyData] = useState<HourForecast[] | null>(null);
@@ -109,9 +119,14 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
     backdropOpacity.value = withTiming(1, { duration: 260 });
 
     let active = true;
-    loadLakePhotos(lake.id).then((stored) => {
-      if (active) setPhotos(stored);
-    });
+    setPhotosLoading(true);
+    loadLakePhotos(lake.id)
+      .then((stored) => {
+        if (active) setPhotos(stored);
+      })
+      .finally(() => {
+        if (active) setPhotosLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -129,6 +144,8 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
       }
     );
   };
+
+  const dragHandlers = useSwipeDownToClose(translateY, close);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -194,26 +211,44 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
     }
   };
 
+  const showSuccess = useCallback((message: string) => {
+    if (successTimer.current) clearTimeout(successTimer.current);
+    setSuccess(message);
+    successTimer.current = setTimeout(() => setSuccess(null), 4000);
+  }, []);
+
+  // Clear any pending success-message timer on unmount.
+  useEffect(
+    () => () => {
+      if (successTimer.current) clearTimeout(successTimer.current);
+    },
+    []
+  );
+
   const handleAddPhoto = async () => {
     if (!user) {
       openAuthModal();
       return;
     }
     setWarning(null);
+    setSuccess(null);
 
-    const geofence = await verifyProximity(lake.coordinates);
-    if (!geofence.allowed) {
-      if (geofence.error) {
-        setWarning(geofence.error);
-      } else if (geofence.distanceKm !== null) {
-        setWarning(
-          `თქვენ ${lake.name_ka}-დან ${geofence.distanceKm.toFixed(1)} კმ-ით ხართ დაშორებული. ` +
-            `ფოტოს დამატება შესაძლებელია მხოლოდ ადგილზე, ${GEOFENCE_RADIUS_KM} კმ რადიუსში. 📍`
-        );
-      } else {
-        setWarning('მდებარეობის შემოწმება ვერ მოხერხდა.');
+    // TESTING: location/distance check is disabled (see GEOFENCE_ENABLED above).
+    if (GEOFENCE_ENABLED) {
+      const geofence = await verifyProximity(lake.coordinates);
+      if (!geofence.allowed) {
+        if (geofence.error) {
+          setWarning(geofence.error);
+        } else if (geofence.distanceKm !== null) {
+          setWarning(
+            `თქვენ ${lake.name_ka}-დან ${geofence.distanceKm.toFixed(1)} კმ-ით ხართ დაშორებული. ` +
+              `ფოტოს დამატება შესაძლებელია მხოლოდ ადგილზე, ${GEOFENCE_RADIUS_KM} კმ რადიუსში. 📍`
+          );
+        } else {
+          setWarning('მდებარეობის შემოწმება ვერ მოხერხდა.');
+        }
+        return;
       }
-      return;
     }
 
     const picked = await pickAndCompressImage();
@@ -223,21 +258,25 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
     }
     if (!picked.uri) return;
 
-    const photo: CatchPhoto = {
-      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      lakeId: lake.id,
-      lakeName: lake.name_ka,
-      username: user.username,
-      avatar: user.avatar,
-      imageUri: picked.uri,
-      timestamp: Date.now(),
-    };
-    const updated = await addLakePhoto(photo);
-    setPhotos(updated);
-    await updateUser({ total_catches: user.total_catches + 1 });
+    setUploading(true);
+    try {
+      const created = await addLakePhoto(lake.id, picked.uri);
+      setPhotos((prev) => [created, ...prev]);
+      // Catch counts are managed server-side; pull the new total back.
+      await refreshUser();
+      showSuccess('ფოტო წარმატებით აიტვირთა! 🎣');
+    } catch (uploadError) {
+      setWarning(
+        uploadError instanceof ApiError
+          ? uploadError.message
+          : 'ფოტოს ატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.'
+      );
+    } finally {
+      setUploading(false);
+    }
   };
 
-  const addPhotoBusy = checking || picking;
+  const addPhotoBusy = checking || picking || uploading;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -248,6 +287,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
       <Animated.View
         style={[styles.sheet, { bottom: TAB_BAR_HEIGHT + insets.bottom }, sheetStyle]}
       >
+        <View {...dragHandlers}>
         <LinearGradient
           colors={CARD_GRADIENT}
           locations={GRADIENT_LOCATIONS}
@@ -286,14 +326,29 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
             ) : null}
           </View>
         </LinearGradient>
+        </View>
 
         <View style={styles.tabsRow}>
           <Pressable
             style={[styles.tab, activeTab === 'fish' && styles.tabActive]}
             onPress={() => switchTab('fish')}
           >
-            <Text style={[styles.tabText, activeTab === 'fish' && styles.tabTextActive]}>
-              🐟 ბინადარი თევზები
+            <Text
+              style={[styles.tabText, activeTab === 'fish' && styles.tabTextActive]}
+              numberOfLines={1}
+            >
+              🐟 თევზები
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tab, activeTab === 'photos' && styles.tabActive]}
+            onPress={() => switchTab('photos')}
+          >
+            <Text
+              style={[styles.tabText, activeTab === 'photos' && styles.tabTextActive]}
+              numberOfLines={1}
+            >
+              📸 ფოტოები ({photos.length})
             </Text>
           </Pressable>
           <Pressable
@@ -302,8 +357,9 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
           >
             <Text
               style={[styles.tabText, activeTab === 'weather' && styles.tabTextActive]}
+              numberOfLines={1}
             >
-              🌤️ 3-დღიანი პროგნოზი
+              🌤️ ამინდი
             </Text>
           </Pressable>
         </View>
@@ -365,8 +421,9 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                   </Pressable>
                 );
               })}
-
-              <View style={styles.gallerySection}>
+            </>
+          ) : activeTab === 'photos' ? (
+            <View style={styles.gallerySection}>
                 <View style={styles.galleryHeader}>
                   <Text style={styles.galleryTitle}>
                     📸 დაჭერილი თევზები ({photos.length})
@@ -377,10 +434,27 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                     disabled={addPhotoBusy}
                   >
                     <Text style={styles.addButtonText}>
-                      {addPhotoBusy ? 'მოწმდება...' : '+ ფოტოს დამატება'}
+                      {uploading
+                        ? 'იტვირთება...'
+                        : addPhotoBusy
+                          ? 'მოწმდება...'
+                          : '+ ფოტოს დამატება'}
                     </Text>
                   </Pressable>
                 </View>
+
+                {uploading ? (
+                  <View style={styles.uploadingCard}>
+                    <ActivityIndicator color="#5eead4" />
+                    <Text style={styles.uploadingText}>ფოტო იტვირთება...</Text>
+                  </View>
+                ) : null}
+
+                {success ? (
+                  <View style={styles.successCard}>
+                    <Text style={styles.successText}>{success}</Text>
+                  </View>
+                ) : null}
 
                 {warning ? (
                   <View style={styles.warningCard}>
@@ -388,7 +462,9 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                   </View>
                 ) : null}
 
-                {photos.length === 0 ? (
+                {photosLoading ? (
+                  <PhotoGridSkeleton cellSize={GALLERY_CELL} />
+                ) : photos.length === 0 ? (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyText}>
                       ჯერ არავის დაუჭერია 🐟 — იყავი პირველი!
@@ -424,8 +500,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                     ))}
                   </View>
                 )}
-              </View>
-            </>
+            </View>
           ) : (
             <>
               {weatherLoading ? (
@@ -547,6 +622,11 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 16,
     paddingHorizontal: 20,
+  },
+  grabber: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 4,
   },
   handle: {
     alignSelf: 'center',
@@ -723,6 +803,36 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13,
     fontWeight: '800',
+  },
+  uploadingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(13, 148, 136, 0.18)',
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  uploadingText: {
+    color: '#5eead4',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  successCard: {
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 12,
+  },
+  successText: {
+    color: '#6ee7b7',
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 19,
   },
   warningCard: {
     backgroundColor: 'rgba(127, 29, 29, 0.30)',
