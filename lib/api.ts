@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AuthUser, CatchPhoto, Lake } from '../types/fishing';
+import type { AuthUser, CatchPhoto, Lake, LakeComment } from '../types/fishing';
 import { API_BASE_URL } from './config';
 
 const TOKEN_KEY = 'fishing_app_token_v1';
@@ -163,6 +163,26 @@ export function apiCreateCatch(lakeId: number, imageUri: string): Promise<CatchP
 
 export function apiDeleteCatch(catchId: string): Promise<{ success: boolean }> {
   return request<{ success: boolean }>(`/catches/${catchId}`, {
+    method: 'DELETE',
+    auth: true,
+  });
+}
+
+// ── Comments ──────────────────────────────────────────────────
+export function apiGetLakeComments(lakeId: number): Promise<LakeComment[]> {
+  return request<LakeComment[]>(`/lakes/${lakeId}/comments`);
+}
+
+export function apiCreateComment(lakeId: number, text: string): Promise<LakeComment> {
+  return request<LakeComment>('/comments', {
+    method: 'POST',
+    body: { lakeId, text },
+    auth: true,
+  });
+}
+
+export function apiDeleteComment(commentId: string): Promise<{ success: boolean }> {
+  return request<{ success: boolean }>(`/comments/${commentId}`, {
     method: 'DELETE',
     auth: true,
   });

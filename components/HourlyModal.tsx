@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
+import { PRESSURE_UNIT_KA, hpaToMmHg } from '../lib/weather';
 import type { HourForecast } from '../types/fishing';
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
 
@@ -160,7 +161,8 @@ export default function HourlyModal({
                       {hour.weather.label}
                     </Text>
                     <Text style={styles.rowSub}>
-                      💨 {Math.round(hour.windSpeed / 3.6)} მ/წ · 🔽 {hour.pressure} hPa
+                      💨 {Math.round(hour.windSpeed / 3.6)} მ/წ · 🔽{' '}
+                      {hpaToMmHg(hour.pressure)} {PRESSURE_UNIT_KA}
                     </Text>
                   </View>
                   <View style={styles.rowRight}>

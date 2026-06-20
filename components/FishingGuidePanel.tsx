@@ -25,6 +25,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PRESSURE_UNIT_KA, hpaToMmHg } from '../lib/weather';
 import { type GeoPoint } from '../hooks/useGeofencing';
 import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
@@ -211,7 +212,9 @@ function RecommendationCard({
             </Text>
           </View>
           <View style={[styles.pill, styles.pillPressure]}>
-            <Text style={styles.pillText}>🧭 {item.weather.pressure} hPa</Text>
+            <Text style={styles.pillText}>
+              🧭 {hpaToMmHg(item.weather.pressure)} {PRESSURE_UNIT_KA}
+            </Text>
           </View>
           <View style={[styles.pill, styles.pillPressure]}>
             <Text style={styles.pillText}>
@@ -222,7 +225,9 @@ function RecommendationCard({
                   : '➡️'}{' '}
               {item.weather.pressureTrend === 0
                 ? 'სტაბ.'
-                : `${item.weather.pressureTrend > 0 ? '+' : ''}${item.weather.pressureTrend} hPa`}
+                : `${item.weather.pressureTrend > 0 ? '+' : ''}${hpaToMmHg(
+                    item.weather.pressureTrend
+                  )} ${PRESSURE_UNIT_KA}`}
             </Text>
           </View>
           <View style={[styles.pill, styles.pillWeather]}>

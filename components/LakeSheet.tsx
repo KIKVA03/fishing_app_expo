@@ -2,6 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Dimensions,
   Image,
   ImageSourcePropType,
@@ -9,6 +10,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Animated, {
@@ -26,11 +28,27 @@ import { useGeofencing } from '../hooks/useGeofencing';
 import { useImagePicker } from '../hooks/useImagePicker';
 import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
 import { addLakePhoto, formatTimeAgo, loadLakePhotos } from '../lib/catchStorage';
-import { ApiError } from '../lib/api';
+import {
+  ApiError,
+  apiCreateComment,
+  apiDeleteComment,
+  apiGetLakeComments,
+} from '../lib/api';
 import { getFishImage } from '../lib/fishImages';
 import { TYPE_EMOJI, regionLabel, typeLabel } from '../lib/labels';
-import { getHourlyForecast, getThreeDayForecast } from '../lib/weather';
-import type { CatchPhoto, DayForecast, HourForecast, Lake } from '../types/fishing';
+import {
+  PRESSURE_UNIT_KA,
+  getHourlyForecast,
+  getThreeDayForecast,
+  hpaToMmHg,
+} from '../lib/weather';
+import type {
+  CatchPhoto,
+  DayForecast,
+  HourForecast,
+  Lake,
+  LakeComment,
+} from '../types/fishing';
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
 import HourlyModal from './HourlyModal';
 import Lightbox from './Lightbox';
@@ -54,7 +72,7 @@ interface LightboxContent {
   subtitle?: string;
 }
 
-type SheetTab = 'fish' | 'photos' | 'weather';
+type SheetTab = 'fish' | 'photos' | 'weather' | 'comments';
 
 interface LakeSheetProps {
   lake: Lake;
@@ -98,6 +116,11 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
   const [forecast, setForecast] = useState<DayForecast[] | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [comments, setComments] = useState<LakeComment[] | null>(null);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -204,11 +227,69 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
     void loadHourly(day);
   };
 
+  const loadComments = useCallback(async () => {
+    setCommentsLoading(true);
+    try {
+      setComments(await apiGetLakeComments(lake.id));
+    } catch {
+      setComments([]);
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [lake.id]);
+
   const switchTab = (tab: SheetTab) => {
     setActiveTab(tab);
     if (tab === 'weather' && !forecast && !weatherLoading) {
       void loadWeather();
     }
+    if (tab === 'comments' && comments === null && !commentsLoading) {
+      void loadComments();
+    }
+  };
+
+  const handleAddComment = async () => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    const text = commentText.trim();
+    if (!text || commentSubmitting) return;
+    setCommentSubmitting(true);
+    setCommentError(null);
+    try {
+      const created = await apiCreateComment(lake.id, text);
+      setComments((prev) => [created, ...(prev ?? [])]);
+      setCommentText('');
+    } catch (submitError) {
+      setCommentError(
+        submitError instanceof ApiError
+          ? submitError.message
+          : 'კომენტარის გაგზავნა ვერ მოხერხდა'
+      );
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
+
+  const handleDeleteComment = (comment: LakeComment) => {
+    Alert.alert('კომენტარის წაშლა', 'ნამდვილად გსურს წაშალო ეს კომენტარი?', [
+      { text: 'გაუქმება', style: 'cancel' },
+      {
+        text: 'წაშლა',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            try {
+              await apiDeleteComment(comment.id);
+              setComments((prev) => (prev ?? []).filter((c) => c.id !== comment.id));
+            } catch {
+              // Ignore; the comment stays if deletion failed.
+            }
+          })();
+        },
+      },
+    ]);
   };
 
   const showSuccess = useCallback((message: string) => {
@@ -348,7 +429,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
               style={[styles.tabText, activeTab === 'photos' && styles.tabTextActive]}
               numberOfLines={1}
             >
-              📸 ფოტოები ({photos.length})
+              📸 ფოტო
             </Text>
           </Pressable>
           <Pressable
@@ -360,6 +441,17 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
               numberOfLines={1}
             >
               🌤️ ამინდი
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tab, activeTab === 'comments' && styles.tabActive]}
+            onPress={() => switchTab('comments')}
+          >
+            <Text
+              style={[styles.tabText, activeTab === 'comments' && styles.tabTextActive]}
+              numberOfLines={1}
+            >
+              💬 კომენტარი
             </Text>
           </Pressable>
         </View>
@@ -501,7 +593,7 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                   </View>
                 )}
             </View>
-          ) : (
+          ) : activeTab === 'weather' ? (
             <>
               {weatherLoading ? (
                 <BouncingFish label="ამინდი იტვირთება..." />
@@ -551,7 +643,9 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                         </Text>
                       </View>
                       <View style={styles.dayChip}>
-                        <Text style={styles.dayChipText}>🔽 {day.pressure} hPa</Text>
+                        <Text style={styles.dayChipText}>
+                          🔽 {hpaToMmHg(day.pressure)} {PRESSURE_UNIT_KA}
+                        </Text>
                       </View>
                       <View style={styles.dayChip}>
                         <Text style={styles.dayChipText}>
@@ -575,6 +669,79 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
                   </LinearGradient>
                 ))
               ) : null}
+            </>
+          ) : (
+            <>
+              <View style={styles.commentInputRow}>
+                <TextInput
+                  style={styles.commentInput}
+                  value={commentText}
+                  onChangeText={setCommentText}
+                  placeholder={
+                    user ? 'დაწერე კომენტარი...' : 'შესვლა კომენტარის დასატოვებლად'
+                  }
+                  placeholderTextColor="#64748b"
+                  multiline
+                  maxLength={500}
+                  editable={!commentSubmitting}
+                  selectionColor="#10b981"
+                  onFocus={() => {
+                    if (!user) openAuthModal();
+                  }}
+                />
+                <Pressable
+                  style={[
+                    styles.commentSend,
+                    (commentSubmitting || !commentText.trim()) &&
+                      styles.commentSendDisabled,
+                  ]}
+                  onPress={handleAddComment}
+                  disabled={commentSubmitting || !commentText.trim()}
+                >
+                  <Text style={styles.commentSendText}>
+                    {commentSubmitting ? '...' : 'გაგზავნა'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {commentError ? (
+                <View style={styles.warningCard}>
+                  <Text style={styles.warningText}>⚠️ {commentError}</Text>
+                </View>
+              ) : null}
+
+              {commentsLoading ? (
+                <BouncingFish label="კომენტარები იტვირთება..." />
+              ) : comments && comments.length > 0 ? (
+                comments.map((comment) => (
+                  <View key={comment.id} style={styles.commentCard}>
+                    <View style={styles.commentHeader}>
+                      <Text style={styles.commentAuthor} numberOfLines={1}>
+                        {comment.avatar} {comment.username}
+                      </Text>
+                      <Text style={styles.commentTime}>
+                        {formatTimeAgo(comment.timestamp)}
+                      </Text>
+                    </View>
+                    <Text style={styles.commentText}>{comment.text}</Text>
+                    {user?.id === comment.userId ? (
+                      <Pressable
+                        style={styles.commentDelete}
+                        onPress={() => handleDeleteComment(comment)}
+                        hitSlop={6}
+                      >
+                        <Text style={styles.commentDeleteText}>წაშლა</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyText}>
+                    ჯერ კომენტარი არ არის 💬 — დაწერე პირველი!
+                  </Text>
+                </View>
+              )}
             </>
           )}
         </ScrollView>
@@ -692,6 +859,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderRadius: 999,
+    paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -700,7 +868,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     color: '#94a3b8',
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '700',
   },
   tabTextActive: {
@@ -906,6 +1074,81 @@ const styles = StyleSheet.create({
   galleryTime: {
     color: '#cbd5e1',
     fontSize: 9,
+  },
+  commentInputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    marginBottom: 12,
+  },
+  commentInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    backgroundColor: '#1e293b',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
+    color: '#f8fafc',
+    fontSize: 14,
+  },
+  commentSend: {
+    height: 44,
+    borderRadius: 999,
+    backgroundColor: '#10b981',
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  commentSendDisabled: {
+    opacity: 0.5,
+  },
+  commentSendText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  commentCard: {
+    backgroundColor: '#1e293b',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.14)',
+    padding: 14,
+    marginBottom: 10,
+  },
+  commentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 6,
+  },
+  commentAuthor: {
+    color: '#5eead4',
+    fontSize: 13,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  commentTime: {
+    color: '#64748b',
+    fontSize: 11,
+  },
+  commentText: {
+    color: '#e2e8f0',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  commentDelete: {
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  commentDeleteText: {
+    color: '#f87171',
+    fontSize: 12,
+    fontWeight: '700',
   },
   loaderBox: {
     backgroundColor: '#1e293b',

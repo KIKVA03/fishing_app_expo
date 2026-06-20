@@ -27,6 +27,16 @@ export interface CatchPhoto {
   timestamp: number;
 }
 
+export interface LakeComment {
+  id: string;
+  lakeId: number;
+  userId: string;
+  username: string;
+  avatar: string;
+  text: string;
+  timestamp: number;
+}
+
 export interface AuthUser {
   id: string;
   username: string;

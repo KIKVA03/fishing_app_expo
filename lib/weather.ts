@@ -1,6 +1,15 @@
 import type { DayForecast, HourForecast, MoonInfo, WeatherSnapshot } from '../types/fishing';
 import { calculateFishingScore, getScoreInfo, getWeatherInfo } from './fishingScore';
 
+// Pressure comes from Open-Meteo in hPa, but Georgians read it in mmHg
+// (millimetres of mercury; normal ≈ 760). Convert only for display — the
+// fishing score still works in hPa internally.
+export const PRESSURE_UNIT_KA = 'მმ ვწყ.';
+
+export function hpaToMmHg(hpa: number): number {
+  return Math.round(hpa * 0.750062);
+}
+
 export const GEORGIAN_MONTHS = [
   'იანვარი',
   'თებერვალი',
