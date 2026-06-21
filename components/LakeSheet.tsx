@@ -360,7 +360,10 @@ export default function LakeSheet({ lake, onClose }: LakeSheetProps) {
   const addPhotoBusy = checking || picking || uploading;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View
+      style={[StyleSheet.absoluteFill, { zIndex: 40, elevation: 40 }]}
+      pointerEvents="box-none"
+    >
       <Animated.View style={[styles.backdrop, backdropStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} />
       </Animated.View>

@@ -379,7 +379,7 @@ export default function FishingGuidePanel({
       style={[
         StyleSheet.absoluteFill,
         styles.container,
-        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT },
+        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT, zIndex: 40, elevation: 40 },
       ]}
       pointerEvents="box-none"
     >

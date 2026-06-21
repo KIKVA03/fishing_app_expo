@@ -1,7 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from 'react';
-import { Dimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Dimensions,
+  Image,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FishingGuidePanel from '../../components/FishingGuidePanel';
@@ -9,6 +18,7 @@ import { TAB_BAR_HEIGHT } from '../../components/FishingTabBar';
 import LakeSheet from '../../components/LakeSheet';
 import lakesJson from '../../data/lakesData.json';
 import { apiGetLakes } from '../../lib/api';
+import { TYPE_EMOJI, regionLabel } from '../../lib/labels';
 import type { Lake } from '../../types/fishing';
 
 const MARKER_ICON = require('../../assets/fishing-area.png');
@@ -84,6 +94,21 @@ export default function MapScreen() {
   const [selectedLake, setSelectedLake] = useState<Lake | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [userLocation, setUserLocation] = useState<Coords | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const suggestions =
+    trimmedQuery.length > 0
+      ? lakes
+          .filter(
+            (lake) =>
+              lake.name_ka.toLowerCase().includes(trimmedQuery) ||
+              lake.name_en.toLowerCase().includes(trimmedQuery)
+          )
+          .slice(0, 6)
+      : [];
+  const showSuggestions = searchFocused && trimmedQuery.length > 0;
 
   useEffect(
     () => () => {
@@ -140,8 +165,8 @@ export default function MapScreen() {
     );
   };
 
-  const handleGuideSelect = (lake: Lake) => {
-    setGuideOpen(false);
+  // Zoom to a lake, then open its sheet once the camera has settled.
+  const flyToLake = (lake: Lake) => {
     mapRef.current?.animateToRegion(
       { ...lake.coordinates, latitudeDelta: 0.35, longitudeDelta: 0.35 },
       900
@@ -150,12 +175,30 @@ export default function MapScreen() {
     flyTimer.current = setTimeout(() => setSelectedLake(lake), 500);
   };
 
+  const handleGuideSelect = (lake: Lake) => {
+    setGuideOpen(false);
+    flyToLake(lake);
+  };
+
+  const handleSearchSelect = (lake: Lake) => {
+    Keyboard.dismiss();
+    setSearchFocused(false);
+    setSearchQuery('');
+    flyToLake(lake);
+  };
+
+  const dismissSearch = () => {
+    Keyboard.dismiss();
+    setSearchFocused(false);
+  };
+
   return (
     <View style={styles.container}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={GEORGIA_REGION}
+        onPress={dismissSearch}
         mapPadding={{
           top: 0,
           right: 0,
@@ -184,7 +227,7 @@ export default function MapScreen() {
       ) : null}
 
       <Pressable
-        style={[styles.guideButton, { top: insets.top + 10 }]}
+        style={[styles.guideButton, { top: insets.top + 68 }]}
         onPress={() => setGuideOpen(true)}
         accessibilityLabel="სად ვითევზაო?"
       >
@@ -200,6 +243,71 @@ export default function MapScreen() {
           <Text style={styles.guideLabel}>სად ვითევზაო?</Text>
         ) : null}
       </Pressable>
+
+      <View style={[styles.searchContainer, { top: insets.top + 10 }]}>
+        <View style={styles.searchBar}>
+          <LinearGradient
+            colors={['#022c22', '#064e3b', '#0f766e', '#115e59']}
+            locations={[0, 0.35, 0.7, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Image
+            source={MAGNIFIER_ICON}
+            style={styles.searchIcon}
+            resizeMode="contain"
+          />
+          <TextInput
+            style={styles.searchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onFocus={() => setSearchFocused(true)}
+            placeholder="მოძებნე ტბა ან წყალსაცავი..."
+            placeholderTextColor="rgba(255, 255, 255, 0.7)"
+            selectionColor="#5eead4"
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable
+              style={styles.searchClear}
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              accessibilityLabel="გასუფთავება"
+            >
+              <Text style={styles.searchClearText}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {showSuggestions ? (
+          <View style={styles.suggestions}>
+            {suggestions.length > 0 ? (
+              suggestions.map((lake) => (
+                <Pressable
+                  key={lake.id}
+                  style={styles.suggestionRow}
+                  onPress={() => handleSearchSelect(lake)}
+                >
+                  <Text style={styles.suggestionEmoji}>{TYPE_EMOJI[lake.type]}</Text>
+                  <View style={styles.suggestionInfo}>
+                    <Text style={styles.suggestionName} numberOfLines={1}>
+                      {lake.name_ka}
+                    </Text>
+                    <Text style={styles.suggestionRegion} numberOfLines={1}>
+                      {regionLabel(lake.region)} · {lake.name_en}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))
+            ) : (
+              <View style={styles.suggestionEmpty}>
+                <Text style={styles.suggestionEmptyText}>ვერაფერი მოიძებნა 🎣</Text>
+              </View>
+            )}
+          </View>
+        ) : null}
+      </View>
 
       {guideOpen ? (
         <FishingGuidePanel
@@ -224,6 +332,100 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0f172a',
+  },
+  searchContainer: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 20,
+    elevation: 20,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    paddingHorizontal: 14,
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 6,
+  },
+  searchIcon: {
+    width: 18,
+    height: 18,
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    color: '#f8fafc',
+    fontSize: 15,
+    paddingVertical: 0,
+  },
+  searchClear: {
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    backgroundColor: '#1e293b',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  searchClearText: {
+    color: '#94a3b8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  suggestions: {
+    marginTop: 6,
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.25)',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  suggestionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.12)',
+  },
+  suggestionEmoji: {
+    fontSize: 20,
+    marginRight: 12,
+  },
+  suggestionInfo: {
+    flex: 1,
+  },
+  suggestionName: {
+    color: '#f8fafc',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  suggestionRegion: {
+    color: '#94a3b8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  suggestionEmpty: {
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  suggestionEmptyText: {
+    color: '#94a3b8',
+    fontSize: 13,
   },
   markerImage: {
     width: 40,

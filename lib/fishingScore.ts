@@ -96,6 +96,46 @@ export function calculateFishingScore(weather: WeatherSnapshot): number {
   return Math.max(0, Math.min(100, Math.round(total)));
 }
 
+// Time of day matters a lot hour-to-hour: dawn and dusk are prime feeding windows,
+// midday is moderate, the dead of night is poor.
+function timeOfDayPoints(hour24: number): number {
+  if ((hour24 >= 5 && hour24 <= 8) || (hour24 >= 18 && hour24 <= 21)) return 16; // dawn / dusk
+  if (hour24 >= 9 && hour24 <= 17) return 4; // daytime
+  if (hour24 >= 22 || hour24 <= 3) return -10; // deep night
+  return -2; // pre-dawn / late edges
+}
+
+// Precipitation probability (%). A little is fine; a downpour shuts feeding down.
+function precipPoints(prob: number): number {
+  if (prob <= 20) return 4;
+  if (prob <= 50) return 1;
+  if (prob <= 75) return -6;
+  return -12;
+}
+
+export interface HourlyActivityInput {
+  hour: string; // "14:00"
+  temp: number; // °C
+  windSpeed: number; // km/h
+  pressure: number; // hPa
+  precipProb: number; // %
+}
+
+// Fish-activity score (0–100) for a single hour, reusing the same per-factor
+// scale as the daily score so the numbers feel consistent.
+export function calculateHourlyFishActivity(hour: HourlyActivityInput): number {
+  const hour24 = Number(hour.hour.slice(0, 2));
+  const total =
+    BASE +
+    pressurePoints(hour.pressure) +
+    windPoints(hour.windSpeed) +
+    temperaturePoints(hour.temp) +
+    timeOfDayPoints(Number.isFinite(hour24) ? hour24 : 12) +
+    precipPoints(hour.precipProb);
+
+  return Math.max(0, Math.min(100, Math.round(total)));
+}
+
 export function getScoreInfo(score: number): ScoreInfo {
   if (score >= 80) {
     return { label: 'იდეალური', emoji: '🎣', desc: 'სრულყოფილი პირობები', color: '#10b981' };

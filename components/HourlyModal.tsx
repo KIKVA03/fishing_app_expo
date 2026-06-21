@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSwipeDownToClose } from '../hooks/useSwipeDownToClose';
+import { calculateHourlyFishActivity, getScoreInfo } from '../lib/fishingScore';
 import { PRESSURE_UNIT_KA, hpaToMmHg } from '../lib/weather';
 import type { HourForecast } from '../types/fishing';
 import { TAB_BAR_HEIGHT } from './FishingTabBar';
@@ -99,7 +100,7 @@ export default function HourlyModal({
       style={[
         StyleSheet.absoluteFill,
         styles.container,
-        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT },
+        { paddingBottom: insets.bottom + TAB_BAR_HEIGHT, zIndex: 60, elevation: 60 },
       ]}
       pointerEvents="box-none"
     >
@@ -149,28 +150,52 @@ export default function HourlyModal({
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
             >
-              {hours.map((hour) => (
-                <View
-                  key={hour.hour}
-                  style={[styles.row, !isDaytime(hour.hour) && styles.rowNight]}
-                >
-                  <Text style={styles.rowHour}>{hour.hour}</Text>
-                  <Text style={styles.rowEmoji}>{hour.weather.emoji}</Text>
-                  <View style={styles.rowLabelBox}>
-                    <Text style={styles.rowLabel} numberOfLines={1}>
-                      {hour.weather.label}
-                    </Text>
-                    <Text style={styles.rowSub}>
-                      💨 {Math.round(hour.windSpeed / 3.6)} მ/წ · 🔽{' '}
-                      {hpaToMmHg(hour.pressure)} {PRESSURE_UNIT_KA}
-                    </Text>
+              {hours.map((hour) => {
+                const activity = calculateHourlyFishActivity(hour);
+                const info = getScoreInfo(activity);
+                return (
+                  <View
+                    key={hour.hour}
+                    style={[styles.row, !isDaytime(hour.hour) && styles.rowNight]}
+                  >
+                    <View style={styles.rowTop}>
+                      <Text style={styles.rowHour}>{hour.hour}</Text>
+                      <Text style={styles.rowEmoji}>{hour.weather.emoji}</Text>
+                      <View style={styles.rowLabelBox}>
+                        <Text style={styles.rowLabel} numberOfLines={1}>
+                          {hour.weather.label}
+                        </Text>
+                        <Text style={styles.rowSub}>
+                          💨 {Math.round(hour.windSpeed / 3.6)} მ/წ · 🔽{' '}
+                          {hpaToMmHg(hour.pressure)} {PRESSURE_UNIT_KA}
+                        </Text>
+                      </View>
+                      <View style={styles.rowRight}>
+                        <Text style={styles.rowTemp}>{hour.temp}°</Text>
+                        <Text style={styles.rowRain}>💧 {hour.precipProb}%</Text>
+                      </View>
+                    </View>
+
+                    {/* Fish-activity diagram for this hour */}
+                    <View style={styles.activityRow}>
+                      <Text style={styles.activityLabel}>
+                        🎣 {info.emoji} {info.label}
+                      </Text>
+                      <View style={styles.activityTrack}>
+                        <View
+                          style={[
+                            styles.activityFill,
+                            { width: `${activity}%`, backgroundColor: info.color },
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.activityValue, { color: info.color }]}>
+                        {activity}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.rowRight}>
-                    <Text style={styles.rowTemp}>{hour.temp}°</Text>
-                    <Text style={styles.rowRain}>💧 {hour.precipProb}%</Text>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </ScrollView>
           ) : null}
         </Animated.View>
@@ -277,16 +302,50 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#1e293b',
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 8,
   },
+  rowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   rowNight: {
     backgroundColor: '#172033',
+  },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148, 163, 184, 0.14)',
+  },
+  activityLabel: {
+    color: '#cbd5e1',
+    fontSize: 11,
+    fontWeight: '700',
+    width: 96,
+  },
+  activityTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(2, 6, 23, 0.55)',
+    overflow: 'hidden',
+  },
+  activityFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  activityValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    width: 26,
+    textAlign: 'right',
   },
   rowHour: {
     color: '#f8fafc',
