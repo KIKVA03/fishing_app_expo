@@ -42,6 +42,14 @@ const GEORGIA_REGION = {
   longitudeDelta: 3.5,
 };
 
+type MapLayer = 'standard' | 'satellite' | 'hybrid';
+
+const MAP_LAYERS: { type: MapLayer; emoji: string; label: string }[] = [
+  { type: 'standard', emoji: '🗺️', label: 'სტანდარტული' },
+  { type: 'satellite', emoji: '🛰️', label: 'სატელიტი' },
+  { type: 'hybrid', emoji: '🌍', label: 'ჰიბრიდი' },
+];
+
 // User's current location: a teal dot with a soft ring. A short tracking window
 // avoids Android (Google Maps) snapshotting it blank before layout.
 function UserLocationMarker({ coordinate }: { coordinate: Coords }) {
@@ -96,6 +104,8 @@ export default function MapScreen() {
   const [userLocation, setUserLocation] = useState<Coords | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [mapType, setMapType] = useState<MapLayer>('standard');
+  const [layersOpen, setLayersOpen] = useState(false);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const suggestions =
@@ -190,6 +200,7 @@ export default function MapScreen() {
   const dismissSearch = () => {
     Keyboard.dismiss();
     setSearchFocused(false);
+    setLayersOpen(false);
   };
 
   return (
@@ -198,6 +209,7 @@ export default function MapScreen() {
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={GEORGIA_REGION}
+        mapType={mapType}
         onPress={dismissSearch}
         mapPadding={{
           top: 0,
@@ -225,6 +237,51 @@ export default function MapScreen() {
           <Text style={styles.recenterIcon}>📍</Text>
         </Pressable>
       ) : null}
+
+      <View
+        style={[
+          styles.layersWrap,
+          {
+            bottom:
+              insets.bottom + TAB_BAR_HEIGHT + 16 + (userLocation ? 60 : 0),
+          },
+        ]}
+      >
+        {layersOpen ? (
+          <View style={styles.layersMenu}>
+            {MAP_LAYERS.map((layer) => (
+              <Pressable
+                key={layer.type}
+                style={[
+                  styles.layerRow,
+                  mapType === layer.type && styles.layerRowActive,
+                ]}
+                onPress={() => {
+                  setMapType(layer.type);
+                  setLayersOpen(false);
+                }}
+              >
+                <Text style={styles.layerEmoji}>{layer.emoji}</Text>
+                <Text
+                  style={[
+                    styles.layerLabel,
+                    mapType === layer.type && styles.layerLabelActive,
+                  ]}
+                >
+                  {layer.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <Pressable
+          style={styles.layersButton}
+          onPress={() => setLayersOpen((open) => !open)}
+          accessibilityLabel="რუკის ფენის შეცვლა"
+        >
+          <Text style={styles.layersIcon}>🗺️</Text>
+        </Pressable>
+      </View>
 
       <Pressable
         style={[styles.guideButton, { top: insets.top + 68 }]}
@@ -466,6 +523,65 @@ const styles = StyleSheet.create({
   },
   recenterIcon: {
     fontSize: 20,
+  },
+  layersWrap: {
+    position: 'absolute',
+    right: 16,
+    alignItems: 'flex-end',
+    zIndex: 15,
+  },
+  layersButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    backgroundColor: '#0f172a',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#14b8a6',
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
+  },
+  layersIcon: {
+    fontSize: 20,
+  },
+  layersMenu: {
+    marginBottom: 10,
+    backgroundColor: '#0f172a',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.25)',
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
+  },
+  layerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    minWidth: 160,
+  },
+  layerRowActive: {
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+  },
+  layerEmoji: {
+    fontSize: 16,
+  },
+  layerLabel: {
+    color: '#cbd5e1',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  layerLabelActive: {
+    color: '#5eead4',
   },
   guideButton: {
     position: 'absolute',
