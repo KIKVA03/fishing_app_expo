@@ -191,7 +191,7 @@
         "name_en": "Lopota Lake",
         "type": "lake",
         "region": "Kakheti",
-        "coordinates": { "latitude": 42.0656, "longitude": 45.5258 },
+        "coordinates": { "latitude": 42.055896, "longitude": 45.5255 },
         "description": "კახეთში მდებარე ტბა, რომელიც მოქცეულია კერძო საკურორტო ზონაში, თუმცა საინტერესოა თევზჭერის მხრივ.",
         "fish_species": [
             { "name_ka": "კობრი", "preferred_depth_meters": 3.0 },
@@ -216,23 +216,28 @@
     },
 
     {
-        "id": 17,
-        "name_ka": "ერწოს ტბა",
-        "name_en": "Ertso Lake",
-        "type": "lake",
-        "region": "Shida Kartli",
-        "coordinates": { "latitude": 42.470482, "longitude": 43.752517 },
-        "description": "უნიკალური კარსტული ტბა კუდაროს ხეობაში, რომელიც პერიოდულად იცლება და ივსება.",
-        "fish_species": [{ "name_ka": "კარასი", "preferred_depth_meters": 1.5 }]
-    },
-    {
         "id": 18,
         "name_ka": "გრემისხევის წყალსაცავი",
         "name_en": "Gremiskhevi Reservoir",
         "type": "reservoir",
         "region": "Mtskheta-Mtianeti",
-        "coordinates": { "latitude": 42.0672, "longitude": 44.6989 },
+        "coordinates": { "latitude": 42.075432, "longitude": 44.567937 },
         "description": "მდებარეობს დუშეთის მუნიციპალიტეტში. წყნარი და საინტერესო ადგილი სპინინგითა და ფიდერით თევზაობისთვის.",
+        "fish_species": [
+            { "name_ka": "კობრი", "preferred_depth_meters": 3.2 },
+            { "name_ka": "წვერა", "preferred_depth_meters": 1.8 },
+            { "name_ka": "ქაშაპი", "preferred_depth_meters": 1.2 }
+        ]
+    },
+
+    {
+        "id": 19,
+        "name_ka": "ტყიბბულის წყალსაცავი",
+        "name_en": "Tqibbuli Reservoir",
+        "type": "reservoir",
+        "region": "imereti",
+        "coordinates": { "latitude": 42.291319, "longitude": 42.942851 },
+        "description": "მდებარეობს ტყიბულის მუნიციპალიტეტში . ",
         "fish_species": [
             { "name_ka": "კობრი", "preferred_depth_meters": 3.2 },
             { "name_ka": "წვერა", "preferred_depth_meters": 1.8 },
